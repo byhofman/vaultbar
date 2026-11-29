@@ -13,6 +13,12 @@ public static partial class SettingRules
     public const int MinQuickUnlockMaxAgeDays = 1;
     public const int MaxQuickUnlockMaxAgeDays = 365;
 
+    public const string VisualIntelligenceWarning =
+        "macOS 27 also opens Visual Intelligence with this, unless you changed that under Keyboard Shortcuts";
+
+    public static bool ClashesWithVisualIntelligence(Hotkey hotkey, bool macOS, int osMajor) =>
+        macOS && osMajor >= 27 && hotkey == Platform.Hotkey.Parse(Config.MacHotkeyBefore27);
+
     public static string? Number(string text, int min, int max, out int value)
     {
         if (!int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out value)) return "Enter a whole number";

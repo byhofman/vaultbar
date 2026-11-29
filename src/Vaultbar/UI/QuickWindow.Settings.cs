@@ -72,6 +72,7 @@ public partial class QuickWindow
         {
             ReadNote = () => _app.HotkeyError switch
             {
+                null when ClashesWithVisualIntelligence(_app.CurrentHotkey) => SettingRules.VisualIntelligenceWarning,
                 null => "Opens the bar from any app",
                 var error when _app.Platform.GrabsHotkeys => $"Not active: {error}",
                 var error => error,
@@ -441,8 +442,13 @@ public partial class QuickWindow
         row.Error = null;
         row.Refresh();
         UpdateHints();
-        Toast($"The hotkey is now {shown}");
+        Toast(ClashesWithVisualIntelligence(hotkey)
+            ? $"The hotkey is now {shown}. {SettingRules.VisualIntelligenceWarning}"
+            : $"The hotkey is now {shown}");
     }
+
+    private static bool ClashesWithVisualIntelligence(Hotkey? hotkey) =>
+        hotkey is { } key && SettingRules.ClashesWithVisualIntelligence(key, OperatingSystem.IsMacOS(), Environment.OSVersion.Version.Major);
 
     private static bool IsModifier(Key key) =>
         key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin;
