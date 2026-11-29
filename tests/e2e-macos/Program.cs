@@ -46,7 +46,7 @@ internal static class Program
         new QuickUnlockStore(Path.Combine(Paths.CacheDir, "quick-unlock.dat")).SaveDeclined(VaultFixture.UserId);
         Directory.CreateDirectory(Paths.ConfigDir);
         File.WriteAllText(Config.FilePath, $$"""
-            { "dataPath": "{{_vaultPath}}", "showFavicons": false, "clipboardClearSeconds": 2, "hideAfterCopy": false, "keepSearchSeconds": 0, "lockAfterMinutes": 1 }
+            { "dataPath": "{{_vaultPath}}", "showFavicons": false, "clipboardClearSeconds": 2, "hideAfterCopy": false, "keepSearchSeconds": 0, "lockAfterMinutes": 1, "hotkeyMovedForMacOS27": true }
             """);
 
         System.Diagnostics.Process.Start(Environment.ProcessPath!, ["--target", Environment.ProcessId.ToString()]);
@@ -112,6 +112,7 @@ internal static class Program
             await VaultChangeAsync();
             await LockingAsync();
             await TrayAsync();
+            await SettingsAsync();
             await TouchIdFlowAsync();
             RealEnclaveGate();
             await QuitAsync();
@@ -444,7 +445,7 @@ internal static class Program
         Check("tray menu has search, lock and quit",
             items.Any(i => i.Header!.StartsWith("Search")) && items.Any(i => i.Header == "Lock vault") && items.Any(i => i.Header == "Quit Vaultbar"),
             string.Join(" | ", items.Select(i => i.Header)));
-        Check("tray tooltip names the hotkey", tray.ToolTipText?.Contains("Cmd") == true && tray.ToolTipText.Contains("Space"), tray.ToolTipText ?? "");
+        Check("tray tooltip names the hotkey", tray.ToolTipText?.Contains(Controller.HotkeyText) == true && Controller.HotkeyText.Contains("Cmd"), tray.ToolTipText ?? "");
 
         var button = N.StatusButton();
         var height = button != 0 ? N.StatusImageHeight(button) : 0;
@@ -457,4 +458,113 @@ internal static class Program
         Check("tray Search vault opens the bar", await UntilAsync(() => _window.IsVisible && N.KeyWindow != 0));
         _window.Dismiss();
     }
+
+    private static List<SettingRow> Settings => (Find<ItemsControl>("SettingsList").ItemsSource as IEnumerable<object>)!.OfType<SettingRow>().ToList();
+
+    private static SettingRow Setting(string label) => Settings.First(r => r.Label == label);
+
+    private static async Task<bool> SelectSettingAsync(string label)
+    {
+        N.Key(N.Home, "");
+        for (var i = 0; i < Settings.Count && !Setting(label).IsSelected; i++)
+        {
+            N.Key(N.Down, "");
+            await Task.Delay(20);
+        }
+        return Setting(label).IsSelected;
+    }
+
+    private static string SavedConfig => File.ReadAllText(Config.FilePath);
+
+    private static async Task SettingsAsync()
+    {
+        var page = Find<ScrollViewer>("SettingsScroll");
+        await UnlockAgainAsync();
+        Reopen();
+        await UntilAsync(() => N.KeyWindow != 0 && Find<TextBox>("SearchBox").IsFocused);
+        N.Key(43, ",", N.Command, ",");
+        Check("Cmd+, opens the settings page", await UntilAsync(() => page.IsVisible));
+        Check("the page shows Touch ID, not Windows Hello", Settings.Any(r => r.Label == "Offer Touch ID") && !Settings.Any(r => r.Label.Contains("Windows Hello")),
+            string.Join(" | ", Settings.Select(r => r.Label)));
+        Shot("10-settings");
+
+        await SelectSettingAsync("Copy the one-time code after filling");
+        N.Key(N.Space, " ");
+        Check("Space turns a switch off and saves it at once", await UntilAsync(() => !Controller.Config.CopyTotpAfterFill) && SavedConfig.Contains("\"copyTotpAfterFill\": false"));
+        N.Key(N.Enter, "\r");
+        Check("Enter turns it back on", await UntilAsync(() => Controller.Config.CopyTotpAfterFill));
+
+        await SelectSettingAsync("Clear copied secrets after");
+        var clear = Setting("Clear copied secrets after");
+        N.Key(N.Enter, "\r");
+        Check("Enter edits a number in place", await UntilAsync(() => clear.ShowsEditor) && await UntilAsync(() => FocusedTextBox() != null));
+        N.Type("9999");
+        N.Key(N.Enter, "\r");
+        Check("a number out of limits is refused", await UntilAsync(() => clear.HasError) && Controller.Config.ClipboardClearSeconds == 2, clear.Error ?? "");
+        Shot("11-settings-refused");
+        clear.EditText = "";
+        N.Type("5");
+        N.Key(N.Enter, "\r");
+        Check("a number within limits is saved and applied", await UntilAsync(() => !clear.IsEditing) && Controller.Config.ClipboardClearSeconds == 5
+            && Controller.Clipboard.ClearAfterSeconds == 5 && SavedConfig.Contains("\"clipboardClearSeconds\": 5"), clear.Value);
+
+        await SelectSettingAsync("Hotkey");
+        var hotkey = Setting("Hotkey");
+        N.Key(N.Enter, "\r");
+        Check("Enter starts recording the hotkey", await UntilAsync(() => hotkey.IsEditing));
+        Shot("12-settings-recording");
+        N.Key(40, "K", N.Shift, "k");
+        Check("Shift and a letter are refused", await UntilAsync(() => hotkey.HasError) && hotkey.IsEditing, hotkey.Error ?? "");
+        N.Key(40, "k", N.Control | N.Option, "k");
+        Check("a new hotkey is registered and saved", await UntilAsync(() => !hotkey.IsEditing) && Controller.HotkeyText == "Ctrl+Option+K"
+            && Controller.HotkeyError is null && SavedConfig.Contains("Ctrl+Option+K"), $"{Controller.HotkeyText} {Controller.HotkeyError}");
+        var tray = TrayIcon.GetIcons(Application.Current!)![0];
+        Check("the tray names the new hotkey", tray.ToolTipText?.Contains("Ctrl+Option+K") == true, tray.ToolTipText ?? "");
+        N.Key(N.Enter, "\r");
+        await UntilAsync(() => hotkey.IsEditing);
+        N.Key(N.Escape, "\u001b");
+        Check("Esc keeps the hotkey and registers it again", await UntilAsync(() => !hotkey.IsEditing) && page.IsVisible && Controller.HotkeyError is null
+            && Controller.HotkeyText == "Ctrl+Option+K");
+
+        var items = tray.Menu!.Items.OfType<NativeMenuItem>().ToList();
+        var trayToggle = items.FirstOrDefault(i => i.Header == "Unlock with Touch ID");
+        var pageToggle = Setting("Unlock with Touch ID");
+        Check("the Touch ID switch matches the tray, off while declined", trayToggle is { IsChecked: false } && !pageToggle.IsOn && pageToggle.IsEnabled, pageToggle.Note);
+        await SelectSettingAsync("Unlock with Touch ID");
+        N.Key(N.Space, " ");
+        Check("turning Touch ID on in Settings sets it up and checks the tray item",
+            await UntilAsync(() => Controller.Vault.QuickUnlockSetting == QuickUnlockSetting.On && pageToggle.IsOn && trayToggle?.IsChecked == true));
+        Shot("13-settings-touch-id");
+        ClickTray(items, "Unlock with Touch ID");
+        Check("turning it off from the tray turns the page's switch off",
+            await UntilAsync(() => Controller.Vault.QuickUnlockSetting == QuickUnlockSetting.Off && !pageToggle.IsOn && trayToggle?.IsChecked == false));
+
+        await SelectSettingAsync("Offer Touch ID");
+        N.Key(N.Space, " ");
+        Check("turning Offer Touch ID off disables the switch and hides the tray item",
+            await UntilAsync(() => !pageToggle.IsEnabled && !tray.Menu.Items.Contains(trayToggle!)), pageToggle.Note);
+        N.Key(N.Space, " ");
+        Check("turning it on brings both back", await UntilAsync(() => pageToggle.IsEnabled && tray.Menu.Items.Contains(trayToggle!)));
+
+        N.Key(N.End, "");
+        await Task.Delay(300);
+        Shot("14-settings-end");
+        N.Key(N.Enter, "\r");
+        Check("Change… opens a file picker and the bar stays open", await UntilAsync(() => N.WindowClasses().Any(c => c.Contains("OpenPanel")), 4000) && _window.IsVisible,
+            string.Join(",", N.WindowClasses()));
+        N.Key(N.Escape, "\u001b");
+        Check("canceling the picker keeps the data path and the page", await UntilAsync(() => !N.WindowClasses().Any(c => c.Contains("OpenPanel")), 4000)
+            && _window.IsVisible && page.IsVisible && Controller.Config.DataPath == _vaultPath);
+        await UntilAsync(() => N.KeyWindow != 0 && N.AppIsActive);
+        N.Key(N.Escape, "\u001b");
+        Check("Esc leaves the page for the search", await UntilAsync(() => !page.IsVisible && Find<TextBox>("SearchBox").IsVisible) && _window.IsVisible);
+
+        _window.Dismiss();
+        ClickTray(items, "Settings");
+        Check("tray Settings… opens the bar on the settings page", await UntilAsync(() => _window.IsVisible && page.IsVisible));
+        _window.Dismiss();
+    }
+
+    private static TextBox? FocusedTextBox() =>
+        TopLevel.GetTopLevel(_window)?.FocusManager?.GetFocusedElement() as TextBox;
 }

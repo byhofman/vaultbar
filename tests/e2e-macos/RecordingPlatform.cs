@@ -14,13 +14,14 @@ internal sealed class RecordingPlatform(MacPlatform mac) : IPlatform
     public void UseFakeTouchId(string keyPath) => QuickUnlock = new MacTouchId(TouchIdDevice, keyPath);
 
     public string? StartHotkey(Hotkey hotkey, Action onPressed) => mac.StartHotkey(hotkey, onPressed);
+    public void StopHotkey() => mac.StopHotkey();
     public ForeignWindow? CaptureForeground() => mac.CaptureForeground();
     public PixelPoint? AnchorPoint(ForeignWindow? target) => mac.AnchorPoint(target);
     public void AttachWindow(Window window) => mac.AttachWindow(window);
     public void AfterStart(bool shown) => mac.AfterStart(shown);
     public void AfterShow() => mac.AfterShow();
     public void AfterHide() => mac.AfterHide();
-    public void ExcludeFromCapture(Window window) => mac.ExcludeFromCapture(window);
+    public void ExcludeFromCapture(Window window, bool exclude) => mac.ExcludeFromCapture(window, exclude);
 
     // MacPlatform would open the system Accessibility dialog here, which is the owner's to answer.
     public string? AutoTypeUnavailableReason(ForeignWindow? target) => "test run: Accessibility not requested";

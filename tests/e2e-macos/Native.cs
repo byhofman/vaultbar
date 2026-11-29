@@ -9,7 +9,7 @@ internal static class Native
     public const ulong Shift = 1 << 17, Control = 1 << 18, Option = 1 << 19, Command = 1 << 20;
     public const string FakeLockNotification = "vaultbar-e2e-system-lock";
 
-    public const ushort Tab = 48, Space = 49, Delete = 51, Escape = 53, Enter = 36, Down = 125, Up = 126, F1 = 122;
+    public const ushort Tab = 48, Space = 49, Delete = 51, Escape = 53, Enter = 36, Down = 125, Up = 126, F1 = 122, Home = 115, End = 119;
 
     private static readonly Dictionary<char, ushort> Codes = new()
     {
@@ -17,7 +17,7 @@ internal static class Native
         ['b'] = 11, ['q'] = 12, ['w'] = 13, ['e'] = 14, ['r'] = 15, ['y'] = 16, ['t'] = 17, ['1'] = 18, ['2'] = 19,
         ['3'] = 20, ['4'] = 21, ['6'] = 22, ['5'] = 23, ['-'] = 27, ['9'] = 25, ['7'] = 26, ['8'] = 28, ['0'] = 29,
         ['o'] = 31, ['u'] = 32, ['i'] = 34, ['p'] = 35, ['l'] = 37, ['j'] = 38, ['k'] = 40, ['n'] = 45, ['m'] = 46,
-        ['/'] = 44, [' '] = 49,
+        ['/'] = 44, [' '] = 49, [','] = 43, ['\\'] = 42,
     };
 
     [StructLayout(LayoutKind.Sequential)]
