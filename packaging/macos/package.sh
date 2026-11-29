@@ -44,9 +44,11 @@ sign_app() {
     codesign --force --deep --sign - "$app"
     return
   fi
-  # Inside out, and without --deep: notarization wants every nested file signed with the hardened runtime.
+  # Inside out, and without --deep: notarization wants every nested file signed with the hardened runtime. That is every
+  # file in Contents/MacOS, the .NET assemblies and createdump included, since codesign treats all of them as code.
   local file
-  for file in "$app"/Contents/MacOS/*.dylib(N); do
+  for file in "$app"/Contents/MacOS/*(N.); do
+    [[ $file == "$app/Contents/MacOS/vaultbar" ]] && continue
     codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$file"
   done
   local entitlements=$here/Vaultbar.entitlements
