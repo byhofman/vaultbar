@@ -8,6 +8,12 @@ public interface IPlatform : IClipboardAccess, IDisposable
     /// <returns>Null when the hotkey is active, otherwise a human-readable reason.</returns>
     string? StartHotkey(Hotkey hotkey, Action onPressed);
 
+    /// <summary>Releases the hotkey StartHotkey registered, if any, so another can take its place.</summary>
+    void StopHotkey();
+
+    /// <summary>False where the system lets no app grab a global hotkey (Wayland), so a refusal says nothing about the key.</summary>
+    bool GrabsHotkeys => true;
+
     ForeignWindow? CaptureForeground();
 
     /// <returns>The address of the page the browser window shows now, or null when it cannot be read.</returns>
@@ -53,7 +59,7 @@ public interface IPlatform : IClipboardAccess, IDisposable
     /// <returns>Time since the last keyboard or mouse input in the session, or null where the system does not say.</returns>
     TimeSpan? SystemIdleTime() => null;
 
-    void ExcludeFromCapture(Window window)
+    void ExcludeFromCapture(Window window, bool exclude)
     {
     }
 

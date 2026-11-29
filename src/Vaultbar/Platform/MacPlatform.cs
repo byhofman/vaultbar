@@ -12,6 +12,7 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
     private static Action? s_onHotkey;
     private static Action? s_onLock;
     private nint _hotkeyRef;
+    private bool _hotkeyHandlerInstalled;
     private nint _lastTarget;
 
     internal static readonly Dictionary<string, uint> KeyCodes = new()
@@ -32,12 +33,25 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
         var mods = (hk.Super ? cmdKey : 0) | (hk.Shift ? shiftKey : 0) | (hk.Alt ? optionKey : 0) | (hk.Ctrl ? controlKey : 0);
 
         s_onHotkey = onPressed;
-        var spec = new Carbon.EventTypeSpec { EventClass = 0x6B657962 /* 'keyb' */, EventKind = 5 /* kEventHotKeyPressed */ };
         var target = Carbon.GetApplicationEventTarget();
-        var err = Carbon.InstallEventHandler(target, (nint)(delegate* unmanaged<nint, nint, nint, int>)&OnHotkey, 1, &spec, 0, 0);
-        if (err != 0) return $"Could not install hotkey handler ({err})";
-        err = Carbon.RegisterEventHotKey(code, mods, new Carbon.EventHotKeyID { Signature = 0x62777174, Id = 1 }, target, 0, out _hotkeyRef);
-        return err == 0 ? null : $"{hk} could not be registered ({err}). Change \"hotkey\" in {Config.FilePath}.";
+        // One handler for every hotkey registered after it: a second one would run the action twice per press.
+        if (!_hotkeyHandlerInstalled)
+        {
+            var spec = new Carbon.EventTypeSpec { EventClass = 0x6B657962 /* 'keyb' */, EventKind = 5 /* kEventHotKeyPressed */ };
+            var installed = Carbon.InstallEventHandler(target, (nint)(delegate* unmanaged<nint, nint, nint, int>)&OnHotkey, 1, &spec, 0, 0);
+            if (installed != 0) return $"Could not install hotkey handler ({installed})";
+            _hotkeyHandlerInstalled = true;
+        }
+        var err = Carbon.RegisterEventHotKey(code, mods, new Carbon.EventHotKeyID { Signature = 0x62777174, Id = 1 }, target, 0, out _hotkeyRef);
+        if (err == 0) return null;
+        _hotkeyRef = 0;
+        return $"{hk} could not be registered ({err}).";
+    }
+
+    public void StopHotkey()
+    {
+        if (_hotkeyRef != 0) Carbon.UnregisterEventHotKey(_hotkeyRef);
+        _hotkeyRef = 0;
     }
 
     [UnmanagedCallersOnly]
@@ -97,9 +111,10 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
         return handle.HandleDescriptor == "NSWindow" ? handle.Handle : ObjC.Send(handle.Handle, ObjC.Sel("window"));
     }
 
-    public void ExcludeFromCapture(Window window)
+    public void ExcludeFromCapture(Window window, bool exclude)
     {
-        if (NsWindow(window) is var nsWindow and not 0) ObjC.Send(nsWindow, ObjC.Sel("setSharingType:"), 0);
+        const int sharingNone = 0, sharingReadOnly = 1;
+        if (NsWindow(window) is var nsWindow and not 0) ObjC.Send(nsWindow, ObjC.Sel("setSharingType:"), exclude ? sharingNone : sharingReadOnly);
     }
 
     public void AfterShow()
@@ -257,7 +272,7 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
     public void Dispose()
     {
         s_onLock = null;
-        if (_hotkeyRef != 0) Carbon.UnregisterEventHotKey(_hotkeyRef);
+        StopHotkey();
     }
 
     private static unsafe class Carbon

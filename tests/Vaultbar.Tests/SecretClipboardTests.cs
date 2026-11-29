@@ -5,7 +5,7 @@ namespace Vaultbar.Tests;
 
 public class SecretClipboardTests
 {
-    private sealed class FakeClipboard : IClipboardAccess
+    internal sealed class FakeClipboard : IClipboardAccess
     {
         private int _sequence;
         public string? Text;

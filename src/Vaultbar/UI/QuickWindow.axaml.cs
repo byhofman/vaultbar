@@ -22,6 +22,7 @@ public partial class QuickWindow : Window
         Details,
         Reprompt,
         Help,
+        Settings,
     }
 
     private static readonly KeyModifiers Primary = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
@@ -68,9 +69,15 @@ public partial class QuickWindow : Window
         };
         Results.AddHandler(PointerPressedEvent, OnResultPointerPressed, RoutingStrategies.Bubble);
         Details.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Bubble);
+        SettingsList.ItemsSource = _settings;
+        SettingsList.AddHandler(PointerPressedEvent, OnSettingPointerPressed, RoutingStrategies.Bubble);
+        _app.Vault.QuickUnlockChanged += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (_mode == Mode.Settings) RefreshSettings();
+        });
         Deactivated += (_, _) =>
         {
-            if (_typing || _notice != null || _mode == Mode.Busy || Environment.TickCount64 - _shownAt < 400) return;
+            if (_typing || _picking || _notice != null || _mode == Mode.Busy || Environment.TickCount64 - _shownAt < 400) return;
             Dismiss();
         };
         _totpTimer.Tick += (_, _) =>
@@ -93,7 +100,8 @@ public partial class QuickWindow : Window
         };
     }
 
-    public void Present(ForeignWindow? target)
+    /// <param name="settings">Opens on the settings page, which Esc leaves for what the bar would have shown.</param>
+    public void Present(ForeignWindow? target, bool settings = false)
     {
         _target = target;
         _fillConfirmedFor = null;
@@ -104,9 +112,10 @@ public partial class QuickWindow : Window
         PasswordBox.Text = "";
         CloseDetails();
         UpdateMode();
+        if (settings) OpenSettings();
         PlaceOnScreen(target);
         Show();
-        if (_app.Config.HideFromScreenCapture) _app.Platform.ExcludeFromCapture(this);
+        if (_app.Config.HideFromScreenCapture) _app.Platform.ExcludeFromCapture(this, true);
         Activate();
         _app.Platform.AfterShow();
         _shownAt = Environment.TickCount64;
@@ -121,6 +130,7 @@ public partial class QuickWindow : Window
     public void Dismiss()
     {
         _notice = null;
+        StopEditingSetting();
         Hide();
         _app.Platform.AfterHide();
         KeepQuery();
@@ -159,6 +169,11 @@ public partial class QuickWindow : Window
             _keptQuery = null;
         }
         if (!IsVisible) return;
+        if (_mode == Mode.Settings)
+        {
+            RefreshSettings();
+            return;
+        }
         if (_mode is Mode.Search or Mode.Details or Mode.Reprompt or Mode.Help && _app.Vault.State == VaultState.Unlocked)
         {
             if (_mode == Mode.Search) Refresh();
@@ -241,7 +256,9 @@ public partial class QuickWindow : Window
     {
         _mode = mode;
         var passwordInput = mode is Mode.Locked or Mode.Reprompt || mode == Mode.Busy && PasswordBox.IsVisible;
-        SearchBox.IsVisible = !passwordInput;
+        SearchBox.IsVisible = !passwordInput && mode != Mode.Settings;
+        HeaderTitle.IsVisible = mode == Mode.Settings;
+        SettingsScroll.IsVisible = mode == Mode.Settings;
         PasswordBox.IsVisible = passwordInput;
         SearchBox.IsReadOnly = mode != Mode.Search;
         PasswordBox.IsReadOnly = mode == Mode.Busy;
@@ -251,7 +268,7 @@ public partial class QuickWindow : Window
         MessagePanel.IsVisible = mode is Mode.Message or Mode.Locked or Mode.Reprompt or Mode.Busy
                                  || mode == Mode.Search && _rows.Count == 0;
         var locked = passwordInput || mode == Mode.Message;
-        HeaderIcon.Data = ResultRow.Resource(locked ? "IconLock" : "IconSearch");
+        HeaderIcon.Data = ResultRow.Resource(locked ? "IconLock" : mode == Mode.Settings ? "IconSettings" : "IconSearch");
         HeaderIcon.Classes.Set("locked", locked);
         if (mode != Mode.Busy) MessageError.IsVisible = false;
         PasswordBox.Watermark = "Master password";
@@ -263,7 +280,8 @@ public partial class QuickWindow : Window
 
     private void FocusInput()
     {
-        if (PasswordBox.IsVisible) PasswordBox.Focus();
+        if (_mode == Mode.Settings) FocusSettings();
+        else if (PasswordBox.IsVisible) PasswordBox.Focus();
         else SearchBox.Focus();
     }
 
@@ -388,7 +406,15 @@ public partial class QuickWindow : Window
         var shift = mods.HasFlag(KeyModifiers.Shift);
         var alt = mods.HasFlag(KeyModifiers.Alt);
 
-        if (e.Key == Key.Escape && _mode is not (Mode.Details or Mode.Reprompt or Mode.Search or Mode.Help))
+        if (e.Key == Key.OemComma && primary && _mode != Mode.Busy && _editingSetting is null)
+        {
+            if (_mode == Mode.Settings) CloseSettings();
+            else OpenSettings();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Escape && _mode is not (Mode.Details or Mode.Reprompt or Mode.Search or Mode.Help or Mode.Settings))
         {
             Dismiss();
             e.Handled = true;
@@ -411,6 +437,9 @@ public partial class QuickWindow : Window
                 break;
             case Mode.Busy:
                 e.Handled = true;
+                break;
+            case Mode.Settings:
+                e.Handled = HandleSettingsKey(e, primary);
                 break;
             case Mode.Message:
                 if (e.Key == Key.Enter)
@@ -802,6 +831,7 @@ public partial class QuickWindow : Window
             (["Space"], "Reveal hidden field (details)"),
             ([mod, "L"], "Lock"),
             ([mod, "W"], "Close"),
+            ([mod, ","], "Settings"),
             (["Esc"], "Back, clear search, close"),
             (["F1"], $"Keyboard shortcuts (also {mod} /)"),
         ];
@@ -1025,7 +1055,11 @@ public partial class QuickWindow : Window
                 break;
             case Mode.Message:
                 if (_notice?.OnEnter != null || BlockedByTheSystem) hints.Add((["Enter"], "Open System Settings"));
+                hints.Add(([mod, ","], "Settings"));
                 hints.Add((["Esc"], "Close"));
+                break;
+            case Mode.Settings:
+                AddSettingsHints(hints);
                 break;
         }
 

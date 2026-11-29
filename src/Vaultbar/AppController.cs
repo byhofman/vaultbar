@@ -14,6 +14,12 @@ public sealed class AppController
     private readonly CancellationTokenSource _shutdown = new();
     private QuickWindow? _window;
     private bool _lockingOnHide;
+    private Hotkey? _hotkey;
+    private TrayIcon? _tray;
+    private NativeMenu? _trayMenu;
+    private NativeMenuItem? _searchItem;
+    private NativeMenuItem? _quickUnlockItem;
+    private bool _quickUnlockAvailable;
 
     internal AppController(IClassicDesktopStyleApplicationLifetime lifetime, IPlatform platform)
     {
@@ -21,7 +27,7 @@ public sealed class AppController
         Config = Config.Load();
         Vault = new VaultService(Config);
         Platform = platform;
-        if (OperatingSystem.IsMacOS() ? Config.TouchId : Config.WindowsHello) Vault.QuickUnlock = Platform.QuickUnlock;
+        if (QuickUnlockEnabled) Vault.QuickUnlock = Platform.QuickUnlock;
         Usage = new UsageStore();
         Icons = new FaviconService();
         Clipboard = new SecretClipboard(platform, Config.ClipboardClearSeconds);
@@ -36,6 +42,7 @@ public sealed class AppController
     public SecretClipboard Clipboard { get; }
     internal QuickWindow? Window => _window;
     public string HotkeyText { get; private set; } = "";
+    internal Hotkey? CurrentHotkey => _hotkey;
     public string? HotkeyError { get; private set; }
 
     public void Start(bool show)
@@ -49,9 +56,9 @@ public sealed class AppController
 
         try
         {
-            var hotkey = Hotkey.Parse(Config.EffectiveHotkey);
-            HotkeyText = hotkey.ToString();
-            HotkeyError = Platform.StartHotkey(hotkey, OnHotkey);
+            _hotkey = Hotkey.Parse(Config.EffectiveHotkey);
+            HotkeyText = _hotkey.Value.ToString();
+            HotkeyError = Platform.StartHotkey(_hotkey.Value, OnHotkey);
         }
         catch (FormatException ex)
         {
@@ -97,7 +104,7 @@ public sealed class AppController
             _window.ShowNotice($"Vaultbar now opens with {HotkeyText}",
                 "From macOS 27, ⌘⇧Space opens Visual Intelligence, so Vaultbar moved to ⌥⌘\\, as 1Password's Quick Access did. "
                 + "To keep ⌘⇧Space, press Enter, choose Keyboard Shortcuts › Screenshots, turn off Ask Siri about active window, "
-                + $"then set \"hotkey\" back in {Config.FilePath}.",
+                + $"then change the hotkey in Settings ({KeyCaps.Primary},).",
                 Platform.OpenKeyboardShortcutSettings);
             show = true;
         }
@@ -121,6 +128,9 @@ public sealed class AppController
             case "toggle":
                 Dispatcher.UIThread.Post(() => Toggle(Platform.CaptureForeground()));
                 break;
+            case "settings":
+                Dispatcher.UIThread.Post(ShowSettings);
+                break;
             case "lock":
                 Dispatcher.UIThread.Post(Lock);
                 break;
@@ -141,6 +151,78 @@ public sealed class AppController
         if (Vault.State != VaultState.Unlocked) Vault.Probe();
         Icons.BaseUrl = Vault.IconsBaseUrl;
         _window?.Present(target);
+    }
+
+    public void ShowSettings()
+    {
+        if (_window is null) return;
+        if (_window.IsVisible)
+        {
+            _window.OpenSettings();
+            return;
+        }
+        if (Vault.State != VaultState.Unlocked) Vault.Probe();
+        _window.Present(null, settings: true);
+    }
+
+    /// <summary>Frees the hotkey while the settings page records a new one, so pressing the current one reaches the bar.</summary>
+    internal void PauseHotkey() => Platform.StopHotkey();
+
+    internal void ResumeHotkey()
+    {
+        if (_hotkey is not { } hotkey) return;
+        Platform.StopHotkey();
+        HotkeyError = Platform.StartHotkey(hotkey, OnHotkey);
+    }
+
+    /// <summary>Registers the hotkey in place of the paused one and saves it.</summary>
+    /// <returns>Why it was refused; the old one is then still paused.</returns>
+    internal string? ChangeHotkey(Hotkey hotkey)
+    {
+        if (SettingRules.Hotkey(hotkey) is { } rule) return rule;
+        Platform.StopHotkey();
+        var error = Platform.StartHotkey(hotkey, OnHotkey);
+        if (error != null && Platform.GrabsHotkeys) return error;
+        _hotkey = hotkey;
+        HotkeyText = hotkey.ToString();
+        HotkeyError = error;
+        Config.Hotkey = HotkeyText;
+        SaveSettings();
+        return null;
+    }
+
+    /// <summary>Saves the settings and applies those that are not read where they are used.</summary>
+    internal void SaveSettings()
+    {
+        Config.Save();
+        Clipboard.ClearAfterSeconds = Config.ClipboardClearSeconds;
+        Vault.QuickUnlock = QuickUnlockEnabled ? Platform.QuickUnlock : null;
+        Vault.ApplySettings();
+        UpdateTray();
+    }
+
+    /// <summary>The state of the tray menu's and the settings page's quick-unlock switch.</summary>
+    internal bool QuickUnlockOn => Vault.QuickUnlockSetting != QuickUnlockSetting.Off;
+
+    /// <summary>Null when the switch can be used, otherwise why not.</summary>
+    internal string? QuickUnlockSwitchUnavailable =>
+        Platform.QuickUnlock is not { } quick ? "Not on this system"
+        : !_quickUnlockAvailable ? $"{quick.Name} is not available on this device"
+        : Vault.QuickUnlock is null ? $"Turn on Offer {quick.Name} first"
+        : Vault.Email.Length == 0 ? "Sign in to the Bitwarden desktop app first"
+        : null;
+
+    private bool QuickUnlockEnabled => OperatingSystem.IsMacOS() ? Config.TouchId : Config.WindowsHello;
+
+    /// <param name="path">Null finds the desktop app's data by itself again.</param>
+    internal void ChangeDataPath(string? path)
+    {
+        Config.DataPath = path;
+        SaveSettings();
+        // The open vault and its file watcher belong to the old file.
+        Vault.Lock();
+        Vault.Probe();
+        Icons.BaseUrl = Vault.IconsBaseUrl;
     }
 
     public void Lock()
@@ -216,47 +298,57 @@ public sealed class AppController
 
     private void CreateTrayIcon()
     {
-        var open = new NativeMenuItem($"Search vault  ({HotkeyText})");
-        open.Click += (_, _) => Show(null);
+        _searchItem = new NativeMenuItem();
+        _searchItem.Click += (_, _) => Show(null);
         var lockItem = new NativeMenuItem("Lock vault");
         lockItem.Click += (_, _) => Lock();
+        var settings = new NativeMenuItem("Settings…");
+        settings.Click += (_, _) => ShowSettings();
         var report = new NativeMenuItem("Report an issue…");
         report.Click += (_, _) => Platform.OpenUrl(IssueReport.ForThisMachine());
         var quit = new NativeMenuItem("Quit Vaultbar");
         quit.Click += (_, _) => Quit();
 
-        var menu = new NativeMenu { open, lockItem };
-        if (Vault.QuickUnlock is { } quick)
+        _trayMenu = new NativeMenu { _searchItem, lockItem };
+        if (Platform.QuickUnlock is { } quick)
         {
             var hello = new NativeMenuItem($"Unlock with {quick.Name}") { ToggleType = NativeMenuItemToggleType.CheckBox };
-            void Sync() => hello.IsChecked = Vault.QuickUnlockSetting != QuickUnlockSetting.Off;
+            void Sync() => hello.IsChecked = QuickUnlockOn;
             Sync();
-            menu.NeedsUpdate += (_, _) => Sync();
+            _trayMenu.NeedsUpdate += (_, _) => Sync();
             Vault.Changed += () => Dispatcher.UIThread.Post(Sync);
-            hello.Click += async (_, _) =>
-            {
-                await Vault.SetQuickUnlockEnabledAsync(Vault.QuickUnlockSetting == QuickUnlockSetting.Off);
-                Sync();
-            };
-            menu.Add(hello);
-            _ = RemoveUnlessAvailableAsync();
+            Vault.QuickUnlockChanged += () => Dispatcher.UIThread.Post(Sync);
+            hello.Click += (_, _) => _ = Vault.SetQuickUnlockEnabledAsync(!QuickUnlockOn);
+            _quickUnlockItem = hello;
+            _ = CheckAvailableAsync();
 
-            async Task RemoveUnlessAvailableAsync()
+            async Task CheckAvailableAsync()
             {
-                if (!await quick.IsAvailableAsync()) menu.Items.Remove(hello);
+                _quickUnlockAvailable = await quick.IsAvailableAsync();
+                UpdateTray();
             }
         }
-        menu.Add(new NativeMenuItemSeparator());
-        menu.Add(report);
-        menu.Add(quit);
+        _trayMenu.Add(new NativeMenuItemSeparator());
+        _trayMenu.Add(settings);
+        _trayMenu.Add(report);
+        _trayMenu.Add(quit);
 
-        var tray = new TrayIcon
-        {
-            Icon = AppIcon.Create(),
-            ToolTipText = $"Vaultbar ({HotkeyText})",
-            Menu = menu,
-        };
-        tray.Clicked += (_, _) => Show(null);
-        TrayIcon.SetIcons(Application.Current!, new TrayIcons { tray });
+        _tray = new TrayIcon { Icon = AppIcon.Create(), Menu = _trayMenu };
+        _tray.Clicked += (_, _) => Show(null);
+        UpdateTray();
+        TrayIcon.SetIcons(Application.Current!, new TrayIcons { _tray });
+    }
+
+    /// <summary>The hotkey in the menu and tooltip, and the quick-unlock item only while that is turned on and available.</summary>
+    private void UpdateTray()
+    {
+        if (_tray is null || _trayMenu is null || _searchItem is null) return;
+        _searchItem.Header = $"Search vault  ({HotkeyText})";
+        _tray.ToolTipText = $"Vaultbar ({HotkeyText})";
+        if (_quickUnlockItem is null) return;
+        var show = _quickUnlockAvailable && Vault.QuickUnlock != null;
+        var shown = _trayMenu.Items.Contains(_quickUnlockItem);
+        if (show && !shown) _trayMenu.Items.Insert(_trayMenu.Items.IndexOf(_searchItem) + 2, _quickUnlockItem);
+        else if (!show && shown) _trayMenu.Items.Remove(_quickUnlockItem);
     }
 }
