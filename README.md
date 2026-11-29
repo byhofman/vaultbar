@@ -96,13 +96,13 @@ Then press **Ctrl+Shift+Space** (macOS: **⌘⇧Space**).
 > On a work device whose security is managed (Intune), a local exclusion may not count; ask your administrator.
 
 **macOS disk image:** each release also has `vaultbar-osx-arm64.dmg` (Apple Silicon) and `vaultbar-osx-x64.dmg` (Intel).
-Drag Vaultbar to Applications. Until releases are signed with a Developer ID, a browser download needs **System Settings ›
-Privacy & Security › Open Anyway** once; the one-liner above does not.
+Drag Vaultbar to Applications. From v0.6.1 the macOS builds are signed with Vaultbar's Developer ID and notarized by
+Apple, so a browser download opens without a warning.
 
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
 | Installs to | `%LOCALAPPDATA%\Programs\Vaultbar\vaultbar.exe` | `~/.local/bin/vaultbar` | `/Applications/Vaultbar.app` (or `~/Applications`), CLI link in `~/.local/bin` |
-| Also | Start-menu shortcut, adds itself to the user `PATH` | GNOME on Wayland: binds the shortcut | While releases are unsigned: clears the download quarantine, ad-hoc signs the app |
+| Also | Start-menu shortcut, adds itself to the user `PATH` | GNOME on Wayland: binds the shortcut | Checks the app is signed by Vaultbar's Developer ID and accepted by Gatekeeper |
 
 **Uninstall**
 
@@ -137,7 +137,11 @@ IP address, which a shared office or VPN address can use up), set `GITHUB_TOKEN`
 - **Linux libraries:** Vaultbar needs the standard X11 client libraries (`libX11`, `libXtst`, `libICE`, `libSM`,
   `fontconfig`). Every desktop install has them, and the installer warns if one is missing.
 - **macOS:** for auto-type, allow Vaultbar under **System Settings › Privacy & Security › Accessibility**; it asks the
-  first time. While releases are ad-hoc signed, updating resets that permission.
+  first time.
+- **Bitwarden from the Mac App Store:** its data sits in its app container, which macOS protects. Allow Vaultbar once
+  under **System Settings › Privacy & Security › Files & Folders**, at Bitwarden's entry under Vaultbar; macOS does
+  not ask. If that switch was on for a version before v0.6.1, it can turn itself off: turn it off and on again, then
+  restart Vaultbar.
 
 ## Command line
 
@@ -217,9 +221,9 @@ itself: it only opens the page in your browser. Never paste anything from your v
   Touch ID for the fingers enrolled at that moment. A key agreement with it does what the Windows Hello signature does
   (`~/Library/Caches/vaultbar`, readable only by you). No Keychain item is created. Adding or removing a finger voids
   the key, and Vaultbar then asks for the master password and offers to set it up again.
-- **Same-user programs:** in today's unsigned builds another program running as you can use the Touch ID key file,
-  or open the Windows Hello key, and raise a real prompt for it. It still cannot open the vault without your touch or
-  PIN. A Developer ID build keeps the Touch ID key in the keychain, where only Vaultbar can use it.
+- **Same-user programs:** another program running as you can use the Touch ID key file, or open the Windows Hello
+  key, and raise a real prompt for it. It still cannot open the vault without your touch or PIN. Once the Touch ID key
+  moves into the keychain (#68), only Vaultbar can use it.
 - Copied secrets are also cleared when Vaultbar locks, quits or crashes, even with `clipboardClearSeconds` at `0`.
   Copies stay out of clipboard history and off other devices where the system allows it: on Windows they skip clipboard history and cloud clipboard, on macOS they stay off
   Universal Clipboard and carry the concealed and transient markers clipboard managers honour, on KDE the password hint.
@@ -241,11 +245,12 @@ itself: it only opens the page in your browser. Never paste anything from your v
 - Nothing secret is logged. The log (`vaultbar.log` in the cache folder) records errors as exception types and codes,
   never messages, names or values.
 - The installers check every download against the SHA-256 digest GitHub records for the release asset and refuse a
-  mismatch. That proves the file is the one in the release, not who built it. **Releases are not signed yet**, and the
-  installers say so ("Unsigned build"). With GitHub CLI signed in, they also check the build attestation (that the file
-  came from this repository's release workflow at that tag) and refuse one that does not verify; releases before v0.4.0
-  have none. Once releases are signed, the installers refuse anything not signed by Vaultbar's Developer ID (macOS,
-  with Gatekeeper's check) or Authenticode subject (Windows), and stop clearing the quarantine and the mark of the web.
+  mismatch. That proves the file is the one in the release, not who built it. On macOS, releases from v0.6.1 are signed
+  and notarized, and the installer refuses one not signed by Vaultbar's Developer ID or not accepted by Gatekeeper.
+  Windows releases are not signed yet, and its installer says so ("Unsigned build"). For an unsigned build, with GitHub
+  CLI signed in, the installers also check the build attestation (that the file came from this repository's release
+  workflow at that tag) and refuse one that does not verify; releases before v0.4.0 have none. Once Windows releases are signed, its installer refuses anything without Vaultbar's Authenticode subject
+  and stops clearing the mark of the web.
   To check a file yourself: `gh attestation verify <file> --repo byhofman/vaultbar`.
 
 ## Limitations
