@@ -204,11 +204,21 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
 
     public bool OpenVaultAccessSettings(string? storePath)
     {
-        var pane = Vault.DesktopStore.IsAppContainer(storePath) ? "Privacy_FilesAndFolders" : "Privacy_AllFiles";
-        var psi = new ProcessStartInfo("open") { UseShellExecute = false };
-        psi.ArgumentList.Add($"x-apple.systempreferences:com.apple.preference.security?{pane}");
-        Process.Start(psi)?.Dispose();
+        OpenSystemSettings("com.apple.preference.security?" + (Vault.DesktopStore.IsAppContainer(storePath) ? "Privacy_FilesAndFolders" : "Privacy_AllFiles"));
         return true;
+    }
+
+    public bool AutoTypeNeedsPermission => Ax.AXIsProcessTrusted() == 0;
+
+    public void OpenAutoTypePermissionSettings() => OpenSystemSettings("com.apple.preference.security?Privacy_Accessibility");
+
+    public void OpenKeyboardShortcutSettings() => OpenSystemSettings("com.apple.Keyboard-Settings.extension");
+
+    private static void OpenSystemSettings(string pane)
+    {
+        var psi = new ProcessStartInfo("open") { UseShellExecute = false };
+        psi.ArgumentList.Add("x-apple.systempreferences:" + pane);
+        Process.Start(psi)?.Dispose();
     }
 
     public unsafe void WatchSystemLock(Action onLock)
