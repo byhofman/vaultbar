@@ -91,6 +91,15 @@ public sealed class AppController
                 if (e.Kind == ActivationKind.Reopen) Show(Platform.CaptureForeground());
             };
         }
+        if (Config.HotkeyJustMoved)
+        {
+            // The old key now opens Visual Intelligence, so the bar has to say where it moved without being asked.
+            _window.ShowNoticeOnce($"Vaultbar now opens with {HotkeyText}",
+                "From macOS 27, ⌘⇧Space opens Visual Intelligence, so Vaultbar moved to ⌥⌘\\, as 1Password's Quick Access did. "
+                + "To keep ⌘⇧Space, turn off Ask Siri about active window under System Settings › Keyboard › Keyboard Shortcuts › Screenshots, "
+                + $"then set \"hotkey\" back in {Config.FilePath}.");
+            show = true;
+        }
         if (show) Show(Platform.CaptureForeground());
         Dispatcher.UIThread.Post(() => Platform.AfterStart(show), DispatcherPriority.Background);
     }

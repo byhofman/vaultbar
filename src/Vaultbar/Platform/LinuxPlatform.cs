@@ -34,7 +34,7 @@ internal sealed class LinuxPlatform : IPlatform
 
         var dpy = X11.XOpenDisplay(0);
         if (dpy == 0) return "Cannot open the X display.";
-        var keysym = X11.XStringToKeysym(hk.Key == "Space" ? "space" : hk.Key.Length == 1 ? hk.Key.ToLowerInvariant() : hk.Key);
+        var keysym = X11.XStringToKeysym(hk.Key == "Space" ? "space" : hk.Key == "Backslash" ? "backslash" : hk.Key.Length == 1 ? hk.Key.ToLowerInvariant() : hk.Key);
         var keycode = keysym == 0 ? (byte)0 : X11.XKeysymToKeycode(dpy, keysym);
         if (keycode == 0)
         {
