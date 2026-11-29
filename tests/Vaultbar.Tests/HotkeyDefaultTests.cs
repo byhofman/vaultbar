@@ -66,6 +66,15 @@ public sealed class HotkeyDefaultTests
     public void Backslash_IsAKey(string text) =>
         Assert.Equal(new Hotkey(false, false, true, true, "Backslash"), Hotkey.Parse(text));
 
+    [Theory]
+    [InlineData("Cmd+Shift+Space", true, 27, true)]
+    [InlineData("Shift+Cmd+Space", true, 28, true)]
+    [InlineData("Cmd+Shift+Space", true, 26, false)]
+    [InlineData("Cmd+Shift+Space", false, 27, false)]
+    [InlineData("Cmd+Option+Backslash", true, 27, false)]
+    public void TheSettingsWarnAboutVisualIntelligence_OnlyForItsShortcut(string hotkey, bool macOS, int osMajor, bool warns) =>
+        Assert.Equal(warns, SettingRules.ClashesWithVisualIntelligence(Hotkey.Parse(hotkey), macOS, osMajor));
+
     [MacFact]
     public void OnMacOS_BackslashHasAKeyCode() => Assert.Equal(42u, MacPlatform.KeyCodes["Backslash"]);
 }
