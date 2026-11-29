@@ -207,7 +207,7 @@ public partial class QuickWindow : Window
                 break;
             case VaultState.Error:
                 SetMode(Mode.Message);
-                ShowMessage("Cannot read your vault", VaultErrorText.For(vault.Error ?? VaultError.Unreadable));
+                ShowMessage("Cannot read your vault", VaultErrorText.For(vault.Error ?? VaultError.Unreadable, storePath: vault.StorePath));
                 break;
             default:
                 SetMode(Mode.Message);
@@ -254,6 +254,9 @@ public partial class QuickWindow : Window
         MessageBody.Text = body;
         MessageBody.IsVisible = body.Length > 0;
     }
+
+    private bool BlockedByTheSystem =>
+        OperatingSystem.IsMacOS() && _app.Vault is { State: VaultState.Error, Error: VaultError.AccessDenied };
 
     private void ShowError(string error)
     {
@@ -391,7 +394,11 @@ public partial class QuickWindow : Window
                 e.Handled = true;
                 break;
             case Mode.Message:
-                if (e.Key == Key.Enter) Dismiss();
+                if (e.Key == Key.Enter)
+                {
+                    if (BlockedByTheSystem) _app.Platform.OpenVaultAccessSettings(_app.Vault.StorePath);
+                    Dismiss();
+                }
                 break;
             case Mode.Locked:
                 if (e.Key == Key.Enter)
@@ -989,6 +996,7 @@ public partial class QuickWindow : Window
                 hints.Add((["Esc"], "Back"));
                 break;
             case Mode.Message:
+                if (BlockedByTheSystem) hints.Add((["Enter"], "Open System Settings"));
                 hints.Add((["Esc"], "Close"));
                 break;
         }
