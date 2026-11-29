@@ -29,6 +29,7 @@
         <PathIcon x:Name="HeaderIcon" Classes="header" Width="20" Height="20" VerticalAlignment="Center" />
         <TextBox x:Name="SearchBox" Grid.Column="1" Classes="bare" Watermark="Search Bitwarden" />
         <TextBox x:Name="PasswordBox" Grid.Column="1" Classes="bare" PasswordChar="•" IsVisible="False" />
+        <TextBlock x:Name="HeaderTitle" Grid.Column="1" Classes="title" Text="Settings" IsVisible="False" />
         <TextBlock x:Name="HeaderStatus" Grid.Column="2" Classes="hint" Margin="12,0,0,0" />
       </Grid>
 
@@ -104,6 +105,35 @@
             </ItemsControl>
           </ScrollViewer>
         </DockPanel>
+
+        <ScrollViewer x:Name="SettingsScroll" IsVisible="False" MaxHeight="430" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="SettingsList" Margin="0,4,0,6" Focusable="True">
+            <ItemsControl.DataTemplates>
+              <DataTemplate DataType="ui:HeaderRow">
+                <TextBlock Classes="section" Text="{Binding Text}" />
+              </DataTemplate>
+              <DataTemplate DataType="ui:SettingRow">
+                <Border Classes="row" Classes.selected="{Binding IsSelected}" MinHeight="44" Margin="8,1" Padding="12,6">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{DynamicResource BqText}" />
+                      <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" FontSize="12" Foreground="{DynamicResource BqMuted}" TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" FontSize="12" Foreground="{DynamicResource BqError}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Panel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                      <Border Classes="switch" Classes.on="{Binding IsOn}" IsVisible="{Binding IsSwitch}" Opacity="{Binding Dim}">
+                        <Ellipse />
+                      </Border>
+                      <TextBlock Classes="value" Classes.accent="{Binding IsAccent}" Text="{Binding Value}" IsVisible="{Binding ShowsValue}"
+                                 MaxWidth="280" TextTrimming="CharacterEllipsis" />
+                      <TextBox Classes="setting" Text="{Binding EditText}" Watermark="{Binding Placeholder}" IsVisible="{Binding ShowsEditor}" Width="280" />
+                    </Panel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.DataTemplates>
+          </ItemsControl>
+        </ScrollViewer>
 
         <StackPanel x:Name="HelpPanel" IsVisible="False" Margin="20,16,20,18" Spacing="8">
           <TextBlock Text="Keyboard shortcuts" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BqText}" />

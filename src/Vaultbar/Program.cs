@@ -12,6 +12,7 @@ internal static class Program
 
           (none)           start in the background (if needed) and open the search bar
           show | toggle    open, or toggle, the search bar of the running instance
+          settings         open the bar on its settings page
           background       start without opening the search bar (used for autostart)
           lock             lock the vault
           quit             stop the running instance
@@ -52,7 +53,7 @@ internal static class Program
                     AttachConsole();
                     Console.Error.WriteLine("Vaultbar is not running.");
                     return 1;
-                case "" or "show" or "toggle":
+                case "" or "show" or "toggle" or "settings":
                     if (OperatingSystem.IsWindows()) WindowsPlatform.AllowForegroundForOtherProcess();
                     return Ipc.TrySend(command == "" ? "show" : command) ? 0 : Run(show: true);
                 case "background":

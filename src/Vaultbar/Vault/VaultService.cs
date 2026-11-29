@@ -60,6 +60,9 @@ public sealed class VaultService : IDisposable
 
     public event Action? Changed;
 
+    /// <summary>Quick unlock was turned on or off, set up or declined: the tray menu and the settings page show its state.</summary>
+    public event Action? QuickUnlockChanged;
+
     public VaultState State { get; private set; } = VaultState.NotFound;
     public string? StorePath { get; private set; }
     public string Email { get; private set; } = "";
@@ -227,7 +230,11 @@ public sealed class VaultService : IDisposable
         {
             var challenge = RandomNumberGenerator.GetBytes(32);
             var (status, signature) = await provider.SignAsync(snapshot.UserId, challenge, createKey: true);
-            if (status == QuickUnlockStatus.Canceled) _quickStore.SaveDeclined(snapshot.UserId);
+            if (status == QuickUnlockStatus.Canceled)
+            {
+                _quickStore.SaveDeclined(snapshot.UserId);
+                QuickUnlockChanged?.Invoke();
+            }
             if (status != QuickUnlockStatus.Success || signature is null) return status;
             try
             {
@@ -240,6 +247,7 @@ public sealed class VaultService : IDisposable
             {
                 CryptographicOperations.ZeroMemory(signature);
             }
+            QuickUnlockChanged?.Invoke();
             return QuickUnlockStatus.Success;
         }
         catch (Exception ex)
@@ -279,6 +287,7 @@ public sealed class VaultService : IDisposable
         }
     }
 
+    /// <summary>The tray menu's and the settings page's switch: off forgets the enrollment and the device key.</summary>
     public async Task SetQuickUnlockEnabledAsync(bool enabled)
     {
         if (QuickUnlock is not { } provider || _snapshot is not { } snapshot) return;
@@ -286,11 +295,13 @@ public sealed class VaultService : IDisposable
         {
             ForgetQuickUnlock();
             if (State == VaultState.Unlocked) await SetUpQuickUnlockAsync();
+            QuickUnlockChanged?.Invoke();
             return;
         }
         ForgetQuickUnlock();
         _quickStore.SaveDeclined(snapshot.UserId);
         await provider.DeleteKeyAsync(snapshot.UserId);
+        QuickUnlockChanged?.Invoke();
     }
 
     private static byte[]? UnwrapWithPassword(string password, StoreSnapshot snapshot)
@@ -450,6 +461,18 @@ public sealed class VaultService : IDisposable
             throw new NotSupportedException($"Key format type {type}");
         using var stretched = MasterKey.Stretch(masterKey);
         return EncString.DecryptBytes(wrapped, stretched);
+    }
+
+    /// <summary>
+    /// Applies changed lock and quick-unlock settings now: the lock policy, and a stored quick-unlock key that the new
+    /// settings no longer allow leaves the disk. A key they newly allow is stored at the next quick unlock or setup, since
+    /// storing it needs the device to sign.
+    /// </summary>
+    public void ApplySettings()
+    {
+        if (_snapshot is not { } snapshot) return;
+        LockPolicy = LockPolicy.From(_config.LockAfterMinutes, snapshot.VaultTimeout);
+        _quickStore.Tidy(snapshot.UserId, KeepKeyUntil, Latest);
     }
 
     private void ApplyMetadata(StoreSnapshot s)

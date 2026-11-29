@@ -12,6 +12,7 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
     private static Action? s_onHotkey;
     private static Action? s_onLock;
     private nint _hotkeyRef;
+    private bool _hotkeyHandlerInstalled;
     private nint _lastTarget;
 
     internal static readonly Dictionary<string, uint> KeyCodes = new()
@@ -19,7 +20,7 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
         ["A"] = 0, ["S"] = 1, ["D"] = 2, ["F"] = 3, ["H"] = 4, ["G"] = 5, ["Z"] = 6, ["X"] = 7, ["C"] = 8, ["V"] = 9,
         ["B"] = 11, ["Q"] = 12, ["W"] = 13, ["E"] = 14, ["R"] = 15, ["Y"] = 16, ["T"] = 17, ["1"] = 18, ["2"] = 19,
         ["3"] = 20, ["4"] = 21, ["6"] = 22, ["5"] = 23, ["9"] = 25, ["7"] = 26, ["8"] = 28, ["0"] = 29, ["O"] = 31,
-        ["U"] = 32, ["I"] = 34, ["P"] = 35, ["L"] = 37, ["J"] = 38, ["K"] = 40, ["N"] = 45, ["M"] = 46, ["Space"] = 49,
+        ["U"] = 32, ["I"] = 34, ["P"] = 35, ["L"] = 37, ["J"] = 38, ["K"] = 40, ["N"] = 45, ["M"] = 46, ["Space"] = 49, ["Backslash"] = 42,
         ["F1"] = 122, ["F2"] = 120, ["F3"] = 99, ["F4"] = 118, ["F5"] = 96, ["F6"] = 97, ["F7"] = 98, ["F8"] = 100,
         ["F9"] = 101, ["F10"] = 109, ["F11"] = 103, ["F12"] = 111, ["F13"] = 105, ["F14"] = 107, ["F15"] = 113, ["F16"] = 106,
         ["F17"] = 64, ["F18"] = 79, ["F19"] = 80, ["F20"] = 90,
@@ -32,12 +33,25 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
         var mods = (hk.Super ? cmdKey : 0) | (hk.Shift ? shiftKey : 0) | (hk.Alt ? optionKey : 0) | (hk.Ctrl ? controlKey : 0);
 
         s_onHotkey = onPressed;
-        var spec = new Carbon.EventTypeSpec { EventClass = 0x6B657962 /* 'keyb' */, EventKind = 5 /* kEventHotKeyPressed */ };
         var target = Carbon.GetApplicationEventTarget();
-        var err = Carbon.InstallEventHandler(target, (nint)(delegate* unmanaged<nint, nint, nint, int>)&OnHotkey, 1, &spec, 0, 0);
-        if (err != 0) return $"Could not install hotkey handler ({err})";
-        err = Carbon.RegisterEventHotKey(code, mods, new Carbon.EventHotKeyID { Signature = 0x62777174, Id = 1 }, target, 0, out _hotkeyRef);
-        return err == 0 ? null : $"{hk} could not be registered ({err}). Change \"hotkey\" in {Config.FilePath}.";
+        // One handler for every hotkey registered after it: a second one would run the action twice per press.
+        if (!_hotkeyHandlerInstalled)
+        {
+            var spec = new Carbon.EventTypeSpec { EventClass = 0x6B657962 /* 'keyb' */, EventKind = 5 /* kEventHotKeyPressed */ };
+            var installed = Carbon.InstallEventHandler(target, (nint)(delegate* unmanaged<nint, nint, nint, int>)&OnHotkey, 1, &spec, 0, 0);
+            if (installed != 0) return $"Could not install hotkey handler ({installed})";
+            _hotkeyHandlerInstalled = true;
+        }
+        var err = Carbon.RegisterEventHotKey(code, mods, new Carbon.EventHotKeyID { Signature = 0x62777174, Id = 1 }, target, 0, out _hotkeyRef);
+        if (err == 0) return null;
+        _hotkeyRef = 0;
+        return $"{hk} could not be registered ({err}).";
+    }
+
+    public void StopHotkey()
+    {
+        if (_hotkeyRef != 0) Carbon.UnregisterEventHotKey(_hotkeyRef);
+        _hotkeyRef = 0;
     }
 
     [UnmanagedCallersOnly]
@@ -97,9 +111,10 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
         return handle.HandleDescriptor == "NSWindow" ? handle.Handle : ObjC.Send(handle.Handle, ObjC.Sel("window"));
     }
 
-    public void ExcludeFromCapture(Window window)
+    public void ExcludeFromCapture(Window window, bool exclude)
     {
-        if (NsWindow(window) is var nsWindow and not 0) ObjC.Send(nsWindow, ObjC.Sel("setSharingType:"), 0);
+        const int sharingNone = 0, sharingReadOnly = 1;
+        if (NsWindow(window) is var nsWindow and not 0) ObjC.Send(nsWindow, ObjC.Sel("setSharingType:"), exclude ? sharingNone : sharingReadOnly);
     }
 
     public void AfterShow()
@@ -204,11 +219,21 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
 
     public bool OpenVaultAccessSettings(string? storePath)
     {
-        var pane = Vault.DesktopStore.IsAppContainer(storePath) ? "Privacy_FilesAndFolders" : "Privacy_AllFiles";
-        var psi = new ProcessStartInfo("open") { UseShellExecute = false };
-        psi.ArgumentList.Add($"x-apple.systempreferences:com.apple.preference.security?{pane}");
-        Process.Start(psi)?.Dispose();
+        OpenSystemSettings("com.apple.preference.security?" + (Vault.DesktopStore.IsAppContainer(storePath) ? "Privacy_FilesAndFolders" : "Privacy_AllFiles"));
         return true;
+    }
+
+    public bool AutoTypeNeedsPermission => Ax.AXIsProcessTrusted() == 0;
+
+    public void OpenAutoTypePermissionSettings() => OpenSystemSettings("com.apple.preference.security?Privacy_Accessibility");
+
+    public void OpenKeyboardShortcutSettings() => OpenSystemSettings("com.apple.Keyboard-Settings.extension");
+
+    private static void OpenSystemSettings(string pane)
+    {
+        var psi = new ProcessStartInfo("open") { UseShellExecute = false };
+        psi.ArgumentList.Add("x-apple.systempreferences:" + pane);
+        Process.Start(psi)?.Dispose();
     }
 
     public unsafe void WatchSystemLock(Action onLock)
@@ -247,7 +272,7 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
     public void Dispose()
     {
         s_onLock = null;
-        if (_hotkeyRef != 0) Carbon.UnregisterEventHotKey(_hotkeyRef);
+        StopHotkey();
     }
 
     private static unsafe class Carbon

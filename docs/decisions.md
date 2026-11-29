@@ -2,6 +2,21 @@
 
 Non-obvious choices a reader could not predict from the code. Newest first.
 
+## D-25 Settings are a page in the bar, applied as they change — 2026-11-29
+
+The owner chose (#42) a settings page inside the bar, like the shortcut list, over a separate window: ⌘, / Ctrl+, or
+the tray's Settings… open it, ↑↓ Enter Space Esc drive it, the mouse works too. Each change is checked, written to
+`config.json` and applied at once; nothing needs a restart. The hotkey is recorded by pressing it: while recording,
+the current hotkey is released so pressing it reaches the bar, and the new one is registered before it is saved, so a
+key another app holds (Windows `RegisterHotKey`, X11 `XGrabKey`) is refused and the old one comes back on Esc. On macOS
+Carbon registers a combination another app or the system already uses without an error (the reason for #76), so there
+the check catches only combinations Vaultbar cannot register at all. A hotkey needs Ctrl, Alt/Option or Cmd/Win unless it
+is a function key, since a letter with Shift alone would be taken from every app. On Wayland no app can grab a key,
+so the hotkey is saved without that check, for `vaultbar shortcut`. The Touch ID / Windows Hello switch is the tray
+item's: both call the same vault method and follow one change event, so either one updates the other. Changing the
+data file locks the vault, because the open vault and its file watcher belong to the old file. `config.json` is
+written with relaxed JSON escaping so "Ctrl+Option+K" stays readable.
+
 ## D-24 No dotted or dashed dividers — 2026-11-21
 
 The owner's rule for every byhofman app (2026-11-20): "Dotted divider remove that applies to all apps!" Rows and sections are separated by spacing and grouping; where a line is needed it is a solid hairline in the surface tone. A sweep of the app found no dotted or dashed line of any kind, so nothing changed on screen.

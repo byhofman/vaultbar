@@ -25,6 +25,10 @@ internal sealed class LinuxPlatform : IPlatform
     private IClipboard? _clipboard;
     private Window? _window;
     private volatile bool _stop;
+    private Thread? _hotkeyThread;
+    private CancellationTokenSource? _hotkeyStop;
+
+    public bool GrabsHotkeys => !_wayland && _hasX;
 
     public unsafe string? StartHotkey(Hotkey hk, Action onPressed)
     {
@@ -34,7 +38,7 @@ internal sealed class LinuxPlatform : IPlatform
 
         var dpy = X11.XOpenDisplay(0);
         if (dpy == 0) return "Cannot open the X display.";
-        var keysym = X11.XStringToKeysym(hk.Key == "Space" ? "space" : hk.Key.Length == 1 ? hk.Key.ToLowerInvariant() : hk.Key);
+        var keysym = X11.XStringToKeysym(hk.Key == "Space" ? "space" : hk.Key == "Backslash" ? "backslash" : hk.Key.Length == 1 ? hk.Key.ToLowerInvariant() : hk.Key);
         var keycode = keysym == 0 ? (byte)0 : X11.XKeysymToKeycode(dpy, keysym);
         if (keycode == 0)
         {
@@ -54,11 +58,22 @@ internal sealed class LinuxPlatform : IPlatform
         if (s_grabFailed)
         {
             X11.XCloseDisplay(dpy);
-            return $"{hk} is already used by another application. Change \"hotkey\" in {Config.FilePath}.";
+            return $"{hk} is already used by another application.";
         }
 
-        new Thread(() => HotkeyLoop(dpy, onPressed)) { IsBackground = true, Name = "vaultbar-hotkey" }.Start();
+        var stop = _hotkeyStop = new CancellationTokenSource();
+        _hotkeyThread = new Thread(() => HotkeyLoop(dpy, onPressed, stop.Token)) { IsBackground = true, Name = "vaultbar-hotkey" };
+        _hotkeyThread.Start();
         return null;
+    }
+
+    public void StopHotkey()
+    {
+        _hotkeyStop?.Cancel();
+        // The grab lasts until the loop closes its display, and a new grab of the same key fails until then.
+        _hotkeyThread?.Join(2000);
+        _hotkeyThread = null;
+        _hotkeyStop = null;
     }
 
     [UnmanagedCallersOnly]
@@ -69,12 +84,12 @@ internal sealed class LinuxPlatform : IPlatform
         return 0;
     }
 
-    private unsafe void HotkeyLoop(nint dpy, Action onPressed)
+    private unsafe void HotkeyLoop(nint dpy, Action onPressed, CancellationToken stop)
     {
         var fd = X11.XConnectionNumber(dpy);
         var ev = stackalloc byte[192];
         long last = 0;
-        while (!_stop)
+        while (!_stop && !stop.IsCancellationRequested)
         {
             while (X11.XPending(dpy) > 0)
             {
