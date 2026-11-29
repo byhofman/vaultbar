@@ -136,5 +136,6 @@ ln -sf "$exe" "$link"
 (( start )) && open "$app" --args background
 
 [[ ":$PATH:" == *":${link:h}:"* ]] || print "note: ${link:h} is not on your PATH"
-print "Vaultbar installed to $app. Press Cmd+Shift+Space."
+if (( $(sw_vers -productVersion | cut -d. -f1) >= 27 )); then key="Option+Cmd+\\"; else key="Cmd+Shift+Space"; fi
+print -r -- "Vaultbar installed to $app. Press $key."
 print "For auto-type, allow Vaultbar in System Settings > Privacy & Security > Accessibility (it will ask)."

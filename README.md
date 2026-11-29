@@ -2,7 +2,7 @@
 
 A 1Password-style **Quick Access** search bar for Bitwarden, on Windows, Linux and macOS.
 
-Press **Ctrl+Shift+Space** (macOS: **⌘⇧Space**) anywhere, type a few letters, and fill or copy a credential
+Press **Ctrl+Shift+Space** (macOS: **⌥⌘\\**, or **⌘⇧Space** up to macOS 26) anywhere, type a few letters, and fill or copy a credential
 without leaving the app you are in.
 
 ![Search on Windows](docs/search-windows.png)
@@ -23,7 +23,7 @@ The keys below are the ones on 1Password's [keyboard shortcuts](https://support.
 
 | 1Password Quick Access | Vaultbar |
 | --- | --- |
-| Ctrl+Shift+Space opens it (macOS: ⌥⌘\\, or ⇧⌘Space up to macOS 26) | Ctrl+Shift+Space (macOS ⌘⇧Space), configurable |
+| Ctrl+Shift+Space opens it (macOS: ⌥⌘\\, or ⇧⌘Space up to macOS 26) | Same, configurable |
 | Esc clears the search | Same; a second Esc closes the bar |
 | Ctrl+C copies the username, Ctrl+Shift+C the password, Ctrl+Alt+C the one-time code | Same (macOS ⌘C, ⌘⇧C, ⌘⌥C). Bitwarden's Ctrl+U, Ctrl+P and Ctrl+T also work |
 | Alt+Enter opens the website and fills it | Alt+Enter or Ctrl+Enter opens the website. Enter types `username ⇥ password` into the app you came from, then copies the one-time code |
@@ -83,7 +83,7 @@ curl -fsSL https://raw.githubusercontent.com/byhofman/vaultbar/main/install/inst
 curl -fsSL https://raw.githubusercontent.com/byhofman/vaultbar/main/install/install-macos.sh | zsh
 ```
 
-Then press **Ctrl+Shift+Space** (macOS: **⌘⇧Space**).
+Then press **Ctrl+Shift+Space** (macOS: **⌥⌘\\**, or **⌘⇧Space** up to macOS 26).
 
 > **Beta, not yet signed.** Vaultbar's Windows builds don't have a code-signing certificate yet, so antivirus can block a
 > new one. If Defender stops `vaultbar.exe` (*Access is denied*, or nothing starts), allow it by running this once in
@@ -169,7 +169,7 @@ itself: it only opens the page in your browser. Never paste anything from your v
 
 | Setting | Default | |
 | --- | --- | --- |
-| `hotkey` | `Ctrl+Shift+Space` (`Cmd+Shift+Space` on macOS) | Modifiers `Ctrl`, `Shift`, `Alt`/`Option`, `Win`/`Super`/`Cmd` + `A`–`Z`, `0`–`9`, `F1`–`F24` (macOS `F1`–`F20`), `Space` |
+| `hotkey` | `Ctrl+Shift+Space`; macOS `Cmd+Option+Backslash`, or `Cmd+Shift+Space` up to macOS 26 | Modifiers `Ctrl`, `Shift`, `Alt`/`Option`, `Win`/`Super`/`Cmd` + `A`–`Z`, `0`–`9`, `F1`–`F24` (macOS `F1`–`F20`), `Space`, `Backslash`. From macOS 27, ⌘⇧Space opens Visual Intelligence: Vaultbar moves a `Cmd+Shift+Space` it set itself to `Cmd+Option+Backslash` once, and says so. To keep ⌘⇧Space, turn off *Ask Siri about active window* under System Settings › Keyboard › Keyboard Shortcuts › Screenshots and set it back |
 | `lockAfterMinutes` | `null` | Idle lock in minutes, counted while the bar is open too; `0` turns every automatic lock off, the Bitwarden timeout included. `null` follows the Bitwarden desktop vault timeout: minutes as set, "Immediately" locks when the bar closes, "On system idle" after 5 minutes without input, "On system lock" and "On sleep" lock then (both also after 15 idle minutes); "On restart" and "Never" lock after 15 idle minutes |
 | `lockOnSystemLock` | `true` | Lock when the session locks or the machine sleeps |
 | `clipboardClearSeconds` | `30` | `0` disables clearing |

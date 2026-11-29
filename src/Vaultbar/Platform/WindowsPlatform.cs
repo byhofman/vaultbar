@@ -60,6 +60,7 @@ internal sealed class WindowsPlatform : IPlatform
     private static uint VirtualKey(string key) => key switch
     {
         "Space" => 0x20,
+        "Backslash" => 0xDC,
         { Length: 1 } k when char.IsAsciiLetterOrDigit(k[0]) => k[0],
         ['F', ..] when int.TryParse(key[1..], out var f) => (uint)(0x70 + f - 1),
         _ => 0,

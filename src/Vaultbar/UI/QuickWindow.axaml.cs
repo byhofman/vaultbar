@@ -120,6 +120,7 @@ public partial class QuickWindow : Window
 
     public void Dismiss()
     {
+        _notice = null;
         Hide();
         _app.Platform.AfterHide();
         KeepQuery();
@@ -188,9 +189,20 @@ public partial class QuickWindow : Window
         Position = new PixelPoint(area.X + (area.Width - width) / 2, area.Y + (int)(area.Height * 0.18));
     }
 
+    private (string Title, string Body)? _notice;
+
+    /// <summary>A message the next opening of the bar shows before anything else, once.</summary>
+    public void ShowNoticeOnce(string title, string body) => _notice = (title, body);
+
     private void UpdateMode()
     {
         var vault = _app.Vault;
+        if (_notice is { } notice)
+        {
+            SetMode(Mode.Message);
+            ShowMessage(notice.Title, notice.Body);
+            return;
+        }
         switch (vault.State)
         {
             case VaultState.Unlocked:
@@ -256,7 +268,7 @@ public partial class QuickWindow : Window
     }
 
     private bool BlockedByTheSystem =>
-        OperatingSystem.IsMacOS() && _app.Vault is { State: VaultState.Error, Error: VaultError.AccessDenied };
+        _notice is null && OperatingSystem.IsMacOS() && _app.Vault is { State: VaultState.Error, Error: VaultError.AccessDenied };
 
     private void ShowError(string error)
     {

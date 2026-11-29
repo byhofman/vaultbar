@@ -16,10 +16,11 @@ public readonly record struct Hotkey(bool Ctrl, bool Shift, bool Alt, bool Super
                 case "win" or "super" or "meta" or "cmd" or "command": super = true; break;
                 default:
                     if (key != null) throw new FormatException($"Hotkey '{text}' has more than one key");
-                    key = raw.Length == 1 ? raw.ToUpperInvariant()
+                    key = raw is "\\" || raw.Equals("backslash", StringComparison.OrdinalIgnoreCase) ? "Backslash"
+                        : raw.Length == 1 ? raw.ToUpperInvariant()
                         : raw.Equals("space", StringComparison.OrdinalIgnoreCase) ? "Space"
                         : raw.ToUpperInvariant().StartsWith('F') && int.TryParse(raw[1..], out var f) && f is >= 1 and <= 24 ? $"F{f}"
-                        : throw new FormatException($"Unsupported hotkey key '{raw}' (use A-Z, 0-9, F1-F24 or Space)");
+                        : throw new FormatException($"Unsupported hotkey key '{raw}' (use A-Z, 0-9, F1-F24, Space or Backslash)");
                     break;
             }
         }
