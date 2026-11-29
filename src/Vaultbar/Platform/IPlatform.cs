@@ -37,6 +37,17 @@ public interface IPlatform : IClipboardAccess, IDisposable
     /// <returns>False where the system has no settings page that lets Vaultbar read the Bitwarden data.</returns>
     bool OpenVaultAccessSettings(string? storePath) => false;
 
+    /// <summary>True when auto-type only fails for want of a permission the user grants in the system settings.</summary>
+    bool AutoTypeNeedsPermission => false;
+
+    void OpenAutoTypePermissionSettings()
+    {
+    }
+
+    void OpenKeyboardShortcutSettings()
+    {
+    }
+
     void WatchSystemLock(Action onLock);
 
     /// <returns>Time since the last keyboard or mouse input in the session, or null where the system does not say.</returns>

@@ -70,7 +70,7 @@ public partial class QuickWindow : Window
         Details.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Bubble);
         Deactivated += (_, _) =>
         {
-            if (_typing || _mode == Mode.Busy || Environment.TickCount64 - _shownAt < 400) return;
+            if (_typing || _notice != null || _mode == Mode.Busy || Environment.TickCount64 - _shownAt < 400) return;
             Dismiss();
         };
         _totpTimer.Tick += (_, _) =>
@@ -189,10 +189,17 @@ public partial class QuickWindow : Window
         Position = new PixelPoint(area.X + (area.Width - width) / 2, area.Y + (int)(area.Height * 0.18));
     }
 
-    private (string Title, string Body)? _notice;
+    private (string Title, string Body, Action? OnEnter)? _notice;
 
-    /// <summary>A message the next opening of the bar shows before anything else, once.</summary>
-    public void ShowNoticeOnce(string title, string body) => _notice = (title, body);
+    /// <summary>
+    /// A message the bar shows before anything else until it closes, which losing focus does not do: one that asks for a
+    /// system setting has the user switch to System Settings and back. With onEnter, Enter runs it.
+    /// </summary>
+    public void ShowNotice(string title, string body, Action? onEnter = null)
+    {
+        _notice = (title, body, onEnter);
+        if (IsVisible) UpdateMode();
+    }
 
     private void UpdateMode()
     {
@@ -408,7 +415,8 @@ public partial class QuickWindow : Window
             case Mode.Message:
                 if (e.Key == Key.Enter)
                 {
-                    if (BlockedByTheSystem) _app.Platform.OpenVaultAccessSettings(_app.Vault.StorePath);
+                    if (_notice?.OnEnter is { } onEnter) onEnter();
+                    else if (BlockedByTheSystem) _app.Platform.OpenVaultAccessSettings(_app.Vault.StorePath);
                     Dismiss();
                 }
                 break;
@@ -663,6 +671,14 @@ public partial class QuickWindow : Window
     {
         var unavailable = _app.Platform.AutoTypeUnavailableReason(_target);
         // A fill that cannot run never copies the password by itself: the user decides whether it goes on the clipboard (L2).
+        if (unavailable != null && _app.Platform.AutoTypeNeedsPermission)
+        {
+            ShowNotice("Vaultbar needs Accessibility to type",
+                "Press Enter to open System Settings › Privacy & Security › Accessibility, switch on Vaultbar, then try again."
+                + (item.HasPassword ? $" Until then {CopyPasswordKeys} copies the password." : ""),
+                _app.Platform.OpenAutoTypePermissionSettings);
+            return Task.CompletedTask;
+        }
         if (unavailable != null)
         {
             Toast(item.HasPassword ? $"Can't auto-type ({unavailable}) · {CopyPasswordKeys} copies the password" : $"Can't auto-type ({unavailable})");
@@ -1008,7 +1024,7 @@ public partial class QuickWindow : Window
                 hints.Add((["Esc"], "Back"));
                 break;
             case Mode.Message:
-                if (BlockedByTheSystem) hints.Add((["Enter"], "Open System Settings"));
+                if (_notice?.OnEnter != null || BlockedByTheSystem) hints.Add((["Enter"], "Open System Settings"));
                 hints.Add((["Esc"], "Close"));
                 break;
         }
