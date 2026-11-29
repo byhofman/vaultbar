@@ -51,6 +51,7 @@ The keys below are the ones on 1Password's [keyboard shortcuts](https://support.
 | Esc | clear search, then close | back |
 | Ctrl+L | lock | lock |
 | F1 / Ctrl+/ | keyboard shortcuts | keyboard shortcuts |
+| Ctrl+, | settings | settings |
 
 On macOS use ⌘ instead of Ctrl, and ⌥ for Alt. Items with **master password re-prompt** ask for the master password once per opening, as in
 Bitwarden (or Windows Hello / Touch ID with `repromptWithQuickUnlock`). On the unlock screen, Ctrl+H (macOS ⌘R) retries Windows Hello or Touch ID.
@@ -148,6 +149,7 @@ IP address, which a shared office or VPN address can use up), set `GITHUB_TOKEN`
 ```
 vaultbar              start (if needed) and open the search bar
 vaultbar toggle       open/close the search bar of the running instance (for desktop shortcuts)
+vaultbar settings     open the bar on its settings page
 vaultbar background   start without opening (used by autostart)
 vaultbar lock | quit
 vaultbar autostart on|off
@@ -164,27 +166,34 @@ itself: it only opens the page in your browser. Never paste anything from your v
 
 ## Configuration
 
-`config.json` lives in `%APPDATA%\vaultbar` (Windows), `~/.config/vaultbar` (Linux) or
-`~/Library/Application Support/vaultbar` (macOS). It is created on first start. Restart Vaultbar after editing it.
+Open **Settings** with Ctrl+, (macOS ⌘,) in the bar or **Settings…** in the tray menu. ↑↓ picks a setting, Enter or
+Space changes it, Esc goes back; the hotkey is recorded by pressing it, and the Bitwarden data file is chosen with a
+file picker (Backspace goes back to finding it by itself). Each change is checked, saved and applied straight away:
+a hotkey that cannot be registered or has no Ctrl, Alt/Option or Cmd/Win is refused, and numbers must be within the
+limits below. Changing the data file locks the vault.
+
+The settings live in `config.json`, in `%APPDATA%\vaultbar` (Windows), `~/.config/vaultbar` (Linux) or
+`~/Library/Application Support/vaultbar` (macOS). It is created on first start. Restart Vaultbar after editing it by
+hand, or use Settings.
 
 | Setting | Default | |
 | --- | --- | --- |
-| `hotkey` | `Ctrl+Shift+Space`; macOS `Cmd+Option+Backslash`, or `Cmd+Shift+Space` up to macOS 26 | Modifiers `Ctrl`, `Shift`, `Alt`/`Option`, `Win`/`Super`/`Cmd` + `A`–`Z`, `0`–`9`, `F1`–`F24` (macOS `F1`–`F20`), `Space`, `Backslash`. From macOS 27, ⌘⇧Space opens Visual Intelligence: Vaultbar moves a `Cmd+Shift+Space` it set itself to `Cmd+Option+Backslash` once, and says so. To keep ⌘⇧Space, turn off *Ask Siri about active window* under System Settings › Keyboard › Keyboard Shortcuts › Screenshots and set it back |
-| `lockAfterMinutes` | `null` | Idle lock in minutes, counted while the bar is open too; `0` turns every automatic lock off, the Bitwarden timeout included. `null` follows the Bitwarden desktop vault timeout: minutes as set, "Immediately" locks when the bar closes, "On system idle" after 5 minutes without input, "On system lock" and "On sleep" lock then (both also after 15 idle minutes); "On restart" and "Never" lock after 15 idle minutes |
+| `hotkey` | `Ctrl+Shift+Space`; macOS `Cmd+Option+Backslash`, or `Cmd+Shift+Space` up to macOS 26 | Modifiers `Ctrl`, `Shift`, `Alt`/`Option`, `Win`/`Super`/`Cmd` + `A`–`Z`, `0`–`9`, `F1`–`F24` (macOS `F1`–`F20`), `Space`, `Backslash`. From macOS 27, ⌘⇧Space opens Visual Intelligence: Vaultbar moves a `Cmd+Shift+Space` it set itself to `Cmd+Option+Backslash` once, and says so. To keep ⌘⇧Space, turn off *Ask Siri about active window* under System Settings › Keyboard › Keyboard Shortcuts › Screenshots and set it back in Settings |
+| `lockAfterMinutes` | `null` | Idle lock in minutes (up to 1440), counted while the bar is open too; `0` turns every automatic lock off, the Bitwarden timeout included. `null` follows the Bitwarden desktop vault timeout: minutes as set, "Immediately" locks when the bar closes, "On system idle" after 5 minutes without input, "On system lock" and "On sleep" lock then (both also after 15 idle minutes); "On restart" and "Never" lock after 15 idle minutes |
 | `lockOnSystemLock` | `true` | Lock when the session locks or the machine sleeps |
-| `clipboardClearSeconds` | `30` | `0` disables clearing |
-| `keepSearchSeconds` | `60` | Reopening the bar within this many seconds restores the last search, selected so typing replaces it, for copying a username and then a password without searching again. `0` turns it off. Only the search text is kept, in memory, and locking forgets it |
-| `autotypeSequence` | `{USERNAME}{TAB}{PASSWORD}` | Tokens: `{USERNAME}` `{PASSWORD}` `{TOTP}` `{TAB}` `{ENTER}` `{DELAY:ms}`. Without a username, the following `{TAB}` is skipped |
+| `clipboardClearSeconds` | `30` | `0` disables clearing; up to 600 |
+| `keepSearchSeconds` | `60` | Reopening the bar within this many seconds restores the last search, selected so typing replaces it, for copying a username and then a password without searching again. `0` turns it off; up to 600. Only the search text is kept, in memory, and locking forgets it |
+| `autotypeSequence` | `{USERNAME}{TAB}{PASSWORD}` | Tokens: `{USERNAME}` `{PASSWORD}` `{TOTP}` `{TAB}` `{ENTER}` `{DELAY:ms}`. Without a username, the following `{TAB}` is skipped. Settings refuses an unknown token, which would be typed out literally |
 | `copyTotpAfterFill` | `true` | Copy the one-time code after auto-type, ready to paste on the next screen |
 | `hideAfterCopy` | `true` | Close the bar after copying |
 | `showFavicons` | `true` | Website icons from Bitwarden's icon service (also honours the desktop app's setting) |
 | `dataPath` | `null` | Path to the desktop app's `data.json` if it is not in the standard place |
 | `hideFromScreenCapture` | `true` | Keep the search bar out of screenshots, recordings and screen sharing (Windows, macOS) |
-| `windowsHello` | `true` | Offer Windows Hello unlock after a master-password unlock. Turn it on or off later from the tray menu |
+| `windowsHello` | `true` | Offer Windows Hello unlock after a master-password unlock. Off, Vaultbar never asks for it. Whether it is set up for the signed-in account is the *Unlock with Windows Hello* switch in Settings and the tray menu, which both turn it on and off; off forgets the key at once |
 | `touchId` | `true` | The same for Touch ID on macOS |
 | `repromptWithQuickUnlock` | `false` | Let Windows Hello or Touch ID confirm items with master password re-prompt, instead of the master password |
-| `quickUnlockAcrossRestarts` | `false` | Keep the Windows Hello / Touch ID unlock across restarts and reboots instead of asking for the master password once per run |
-| `quickUnlockMaxAgeDays` | `14` | With the above, how many days after the last master-password unlock the stored key still works |
+| `quickUnlockAcrossRestarts` | `false` | Keep the Windows Hello / Touch ID unlock across restarts and reboots instead of asking for the master password once per run. Turned on, the key is stored at the next Windows Hello / Touch ID unlock; turned off, the stored key is removed at once |
+| `quickUnlockMaxAgeDays` | `14` | How many days (1–365) after the last master-password unlock Windows Hello / Touch ID still unlocks, stored key or not |
 
 ## How it works and security
 

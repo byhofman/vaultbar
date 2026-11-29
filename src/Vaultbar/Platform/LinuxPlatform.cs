@@ -25,6 +25,10 @@ internal sealed class LinuxPlatform : IPlatform
     private IClipboard? _clipboard;
     private Window? _window;
     private volatile bool _stop;
+    private Thread? _hotkeyThread;
+    private CancellationTokenSource? _hotkeyStop;
+
+    public bool GrabsHotkeys => !_wayland && _hasX;
 
     public unsafe string? StartHotkey(Hotkey hk, Action onPressed)
     {
@@ -54,11 +58,22 @@ internal sealed class LinuxPlatform : IPlatform
         if (s_grabFailed)
         {
             X11.XCloseDisplay(dpy);
-            return $"{hk} is already used by another application. Change \"hotkey\" in {Config.FilePath}.";
+            return $"{hk} is already used by another application.";
         }
 
-        new Thread(() => HotkeyLoop(dpy, onPressed)) { IsBackground = true, Name = "vaultbar-hotkey" }.Start();
+        var stop = _hotkeyStop = new CancellationTokenSource();
+        _hotkeyThread = new Thread(() => HotkeyLoop(dpy, onPressed, stop.Token)) { IsBackground = true, Name = "vaultbar-hotkey" };
+        _hotkeyThread.Start();
         return null;
+    }
+
+    public void StopHotkey()
+    {
+        _hotkeyStop?.Cancel();
+        // The grab lasts until the loop closes its display, and a new grab of the same key fails until then.
+        _hotkeyThread?.Join(2000);
+        _hotkeyThread = null;
+        _hotkeyStop = null;
     }
 
     [UnmanagedCallersOnly]
@@ -69,12 +84,12 @@ internal sealed class LinuxPlatform : IPlatform
         return 0;
     }
 
-    private unsafe void HotkeyLoop(nint dpy, Action onPressed)
+    private unsafe void HotkeyLoop(nint dpy, Action onPressed, CancellationToken stop)
     {
         var fd = X11.XConnectionNumber(dpy);
         var ev = stackalloc byte[192];
         long last = 0;
-        while (!_stop)
+        while (!_stop && !stop.IsCancellationRequested)
         {
             while (X11.XPending(dpy) > 0)
             {

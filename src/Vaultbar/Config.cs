@@ -1,5 +1,7 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Vaultbar;
 
@@ -86,8 +88,14 @@ public sealed class Config
     public void Save()
     {
         Paths.EnsurePrivate(Paths.ConfigDir);
-        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonCtx.Default.Config));
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, ReadableJson));
     }
+
+    // The default encoder writes + as \u002B, which would turn "Ctrl+Option+K" into noise in a file people edit by hand.
+    internal static readonly JsonTypeInfo<Config> ReadableJson = (JsonTypeInfo<Config>)new JsonSerializerOptions(JsonCtx.Default.Options)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    }.GetTypeInfo(typeof(Config));
 
     public static string FilePath => Path.Combine(Paths.ConfigDir, "config.json");
 

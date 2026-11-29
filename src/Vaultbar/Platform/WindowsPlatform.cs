@@ -32,7 +32,7 @@ internal sealed class WindowsPlatform : IPlatform
             Native.PeekMessageW(out _, 0, 0, 0, 0);
             if (Native.RegisterHotKey(0, 1, mods, vk) == 0)
             {
-                error = $"{hk} is already used by another application. Change \"hotkey\" in {Config.FilePath}.";
+                error = $"{hk} is already used by another application.";
                 ready.Set();
                 return;
             }
@@ -55,6 +55,15 @@ internal sealed class WindowsPlatform : IPlatform
         _hotkeyThread.Start();
         ready.Wait(3000);
         return error;
+    }
+
+    public void StopHotkey()
+    {
+        // The hotkey belongs to the thread that registered it, which unregisters it once its message loop ends.
+        if (_hotkeyThreadId != 0) Native.PostThreadMessageW(_hotkeyThreadId, Native.WM_QUIT, 0, 0);
+        _hotkeyThread?.Join(2000);
+        _hotkeyThread = null;
+        _hotkeyThreadId = 0;
     }
 
     private static uint VirtualKey(string key) => key switch
@@ -125,10 +134,10 @@ internal sealed class WindowsPlatform : IPlatform
 
     public void AttachWindow(Window window) => _window = window;
 
-    public void ExcludeFromCapture(Window window)
+    public void ExcludeFromCapture(Window window, bool exclude)
     {
         var hwnd = window.TryGetPlatformHandle()?.Handle ?? 0;
-        if (hwnd != 0 && Native.SetWindowDisplayAffinity(hwnd, Native.WDA_EXCLUDEFROMCAPTURE) == 0)
+        if (hwnd != 0 && Native.SetWindowDisplayAffinity(hwnd, exclude ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE) == 0)
             Log.Write($"display affinity: error {Marshal.GetLastPInvokeError()}");
     }
 
@@ -284,7 +293,7 @@ internal sealed class WindowsPlatform : IPlatform
         public const ushort VK_TAB = 0x09, VK_RETURN = 0x0D;
         public const uint KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4;
         public const uint CF_UNICODETEXT = 13, GMEM_MOVEABLE = 0x2;
-        public const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
+        public const uint WDA_NONE = 0x0, WDA_EXCLUDEFROMCAPTURE = 0x11;
 
         [StructLayout(LayoutKind.Sequential)]
         public struct POINT

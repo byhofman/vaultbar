@@ -12,6 +12,9 @@ public sealed class SecretClipboard(IClipboardAccess clipboard, int clearAfterSe
     private object? _secretToken;
     private CancellationTokenSource? _timer;
 
+    /// <summary>Applies from the next copy; a secret already on the clipboard keeps the time it was copied with.</summary>
+    public int ClearAfterSeconds { get; set; } = clearAfterSeconds;
+
     public bool HoldsSecret
     {
         get
@@ -25,6 +28,7 @@ public sealed class SecretClipboard(IClipboardAccess clipboard, int clearAfterSe
     {
         var token = await clipboard.SetClipboardAsync(text);
         CancellationTokenSource? timer = null;
+        int seconds;
         lock (_gate)
         {
             _timer?.Cancel();
@@ -32,13 +36,14 @@ public sealed class SecretClipboard(IClipboardAccess clipboard, int clearAfterSe
             _secretToken = null;
             if (!sensitive || token is null) return;
             _secretToken = token;
-            if (clearAfterSeconds <= 0) return;
+            seconds = ClearAfterSeconds;
+            if (seconds <= 0) return;
             timer = _timer = new CancellationTokenSource();
         }
 
         try
         {
-            await Task.Delay(TimeSpan.FromSeconds(clearAfterSeconds), timer.Token);
+            await Task.Delay(TimeSpan.FromSeconds(seconds), timer.Token);
             await ClearNowAsync();
         }
         catch (OperationCanceledException)
