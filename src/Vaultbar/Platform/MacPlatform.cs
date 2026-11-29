@@ -202,6 +202,15 @@ internal sealed class MacPlatform(string? pasteboardName = null, string lockNoti
         Process.Start(psi)?.Dispose();
     }
 
+    public bool OpenVaultAccessSettings(string? storePath)
+    {
+        var pane = Vault.DesktopStore.IsAppContainer(storePath) ? "Privacy_FilesAndFolders" : "Privacy_AllFiles";
+        var psi = new ProcessStartInfo("open") { UseShellExecute = false };
+        psi.ArgumentList.Add($"x-apple.systempreferences:com.apple.preference.security?{pane}");
+        Process.Start(psi)?.Dispose();
+        return true;
+    }
+
     public unsafe void WatchSystemLock(Action onLock)
     {
         s_onLock = onLock;

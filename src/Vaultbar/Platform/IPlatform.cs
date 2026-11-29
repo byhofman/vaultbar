@@ -34,6 +34,9 @@ public interface IPlatform : IClipboardAccess, IDisposable
 
     void OpenUrl(Vault.WebAddress address);
 
+    /// <returns>False where the system has no settings page that lets Vaultbar read the Bitwarden data.</returns>
+    bool OpenVaultAccessSettings(string? storePath) => false;
+
     void WatchSystemLock(Action onLock);
 
     /// <returns>Time since the last keyboard or mouse input in the session, or null where the system does not say.</returns>

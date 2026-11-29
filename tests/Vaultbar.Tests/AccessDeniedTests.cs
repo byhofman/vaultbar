@@ -1,3 +1,4 @@
+using Vaultbar.UI;
 using Vaultbar.Vault;
 using Xunit;
 
@@ -37,5 +38,19 @@ public sealed class AccessDeniedTests : IDisposable
         Assert.Equal("sandbox container", DesktopStore.Describe(container));
         Assert.DoesNotContain("someone", DesktopStore.Describe(container));
         Assert.Equal("no data file", DesktopStore.Describe(null));
+    }
+
+    [MacFact]
+    public void OnMacOS_TheMessageNamesTheSwitchThatLetsVaultbarIn()
+    {
+        var sep = Path.DirectorySeparatorChar;
+        var container = string.Join(sep, "", "Users", "someone", "Library", "Containers", "com.bitwarden.desktop", "Data", "data.json");
+        var standard = string.Join(sep, "", "Users", "someone", "Library", "Application Support", "Bitwarden", "data.json");
+
+        Assert.True(DesktopStore.IsAppContainer(container));
+        Assert.False(DesktopStore.IsAppContainer(standard));
+        Assert.Contains("Files & Folders", VaultErrorText.For(VaultError.AccessDenied, storePath: container));
+        Assert.Contains("Full Disk Access", VaultErrorText.For(VaultError.AccessDenied, storePath: standard));
+        Assert.Contains("Press Enter", VaultErrorText.For(VaultError.AccessDenied, storePath: container));
     }
 }
