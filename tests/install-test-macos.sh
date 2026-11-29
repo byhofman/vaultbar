@@ -12,6 +12,14 @@ plist=$HOME/Library/LaunchAgents/vaultbar.plist
 link=$HOME/.local/bin/vaultbar
 failures=0
 
+# A build by hand or from a run without the signing secrets is unsigned, and the installer only takes one when told so.
+mkdir -p "$sandbox/peek" && tar -xzf "$archive" -C "$sandbox/peek"
+if ! codesign -dv "$sandbox/peek/Vaultbar.app" 2>&1 | grep -q '^TeamIdentifier=[A-Z0-9]\{10\}$'; then
+  export VAULTBAR_EXPECT_TEAM_ID=""
+  print "note: an unsigned build, so the installer's signed path is only tested by refusing it"
+fi
+rm -rf "$sandbox/peek"
+
 check() {
   local name=$1; shift
   local out
@@ -55,7 +63,7 @@ check "uninstall removes the login item" test ! -e "$plist"
 check "uninstall stops the app" zsh -c "! pgrep -x vaultbar"
 
 # The published release, so the digest check runs against what GitHub records for a real asset.
-check "a release download is verified and installs" zsh "$script" --dir "$sandbox/download" --no-start
+check "a release download is verified and installs" env -u VAULTBAR_EXPECT_TEAM_ID zsh "$script" --dir "$sandbox/download" --no-start
 check "the downloaded app runs" "$sandbox/download/Vaultbar.app/Contents/MacOS/vaultbar" version
 zsh "$script" --uninstall --dir "$sandbox/download" >/dev/null
 
