@@ -180,26 +180,78 @@ internal sealed unsafe class WindowsHello : IQuickUnlockProvider
         using var info = new ComPtr(raw);
         var raised = !foreground;
         var deadline = Environment.TickCount64 + 10 * 60 * 1000;
-        while (true)
+        List<nint>? lowered = null;
+        try
         {
-            int status;
-            Check(((delegate* unmanaged[Stdcall]<nint, int*, int>)Slot(info, 7))(info, &status));
-            if (status == 1) return;
-            if (status == 2) throw new OperationCanceledException();
-            if (status == 3)
+            while (true)
             {
-                int error;
-                Check(((delegate* unmanaged[Stdcall]<nint, int*, int>)Slot(info, 8))(info, &error));
-                Marshal.ThrowExceptionForHR(error);
-            }
-            if (Environment.TickCount64 > deadline) throw new TimeoutException();
+                int status;
+                Check(((delegate* unmanaged[Stdcall]<nint, int*, int>)Slot(info, 7))(info, &status));
+                if (status == 1) return;
+                if (status == 2) throw new OperationCanceledException();
+                if (status == 3)
+                {
+                    int error;
+                    Check(((delegate* unmanaged[Stdcall]<nint, int*, int>)Slot(info, 8))(info, &error));
+                    Marshal.ThrowExceptionForHR(error);
+                }
+                if (Environment.TickCount64 > deadline) throw new TimeoutException();
 
-            // The Hello dialog cannot be given an owner window from a desktop app and often opens behind ours. Only the
-            // system's own credential UI is raised: any app can make a window with this class name to catch the PIN (L4).
-            if (!raised && Native.FindWindowW(DialogClass, null) is var dialog and not 0 && IsSystemCredentialUi(dialog))
-                raised = Native.SetForegroundWindow(dialog) != 0;
-            Thread.Sleep(30);
+                // The Hello dialog cannot be given an owner window from a desktop app and often opens behind ours. Only the
+                // system's own credential UI is raised: any app can make a window with this class name to catch the PIN (L4).
+                // The dialog is not topmost, so the bar leaves the topmost band while it is open.
+                if (!raised && Native.FindWindowW(DialogClass, null) is var dialog and not 0 && IsSystemCredentialUi(dialog))
+                {
+                    lowered ??= LowerOwnTopmostWindows();
+                    raised = Native.SetForegroundWindow(dialog) != 0;
+                }
+                Thread.Sleep(30);
+            }
         }
+        finally
+        {
+            if (lowered != null) RestoreTopmost(lowered);
+        }
+    }
+
+    private const int GwlExStyle = -20;
+    private const long WsExTopmost = 0x8;
+    private const uint SwpNoSizeNoMoveNoActivate = 0x1 | 0x2 | 0x10;
+    private static readonly nint HwndTopmost = -1, HwndNoTopmost = -2;
+
+    private static List<nint> LowerOwnTopmostWindows()
+    {
+        var windows = new List<nint>();
+        var handle = GCHandle.Alloc(windows);
+        try
+        {
+            Native.EnumWindows(&CollectOwnTopmost, GCHandle.ToIntPtr(handle));
+        }
+        finally
+        {
+            handle.Free();
+        }
+        foreach (var window in windows)
+            Native.SetWindowPos(window, HwndNoTopmost, 0, 0, 0, 0, SwpNoSizeNoMoveNoActivate);
+        return windows;
+    }
+
+    private static void RestoreTopmost(List<nint> windows)
+    {
+        foreach (var window in windows)
+            if (Native.IsWindow(window) != 0)
+                Native.SetWindowPos(window, HwndTopmost, 0, 0, 0, 0, SwpNoSizeNoMoveNoActivate);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
+    private static int CollectOwnTopmost(nint window, nint state)
+    {
+        Native.GetWindowThreadProcessId(window, out var pid);
+        if (pid == (uint)Environment.ProcessId
+            && Native.IsWindowVisible(window) != 0
+            && (Native.GetWindowLongPtrW(window, GwlExStyle) & WsExTopmost) != 0)
+            ((List<nint>)GCHandle.FromIntPtr(state).Target!).Add(window);
+        return 1;
     }
 
     private static readonly string CredentialUiHost =
@@ -304,6 +356,11 @@ internal sealed unsafe class WindowsHello : IQuickUnlockProvider
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern nint FindWindowW(string className, string? windowName);
         [DllImport("user32.dll")] public static extern int SetForegroundWindow(nint hWnd);
         [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(nint hWnd, out uint pid);
+        [DllImport("user32.dll")] public static extern int EnumWindows(delegate* unmanaged[Stdcall]<nint, nint, int> callback, nint state);
+        [DllImport("user32.dll")] public static extern int IsWindow(nint hWnd);
+        [DllImport("user32.dll")] public static extern int IsWindowVisible(nint hWnd);
+        [DllImport("user32.dll")] public static extern nint GetWindowLongPtrW(nint hWnd, int index);
+        [DllImport("user32.dll")] public static extern int SetWindowPos(nint hWnd, nint after, int x, int y, int cx, int cy, uint flags);
         [DllImport("kernel32.dll")] public static extern nint OpenProcess(uint access, int inherit, uint pid);
         [DllImport("kernel32.dll")] public static extern int CloseHandle(nint handle);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int QueryFullProcessImageNameW(nint process, uint flags, char* name, uint* size);
