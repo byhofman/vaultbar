@@ -552,7 +552,7 @@ internal static class Program
         N.Key(N.Enter, "\r");
         Check("Change… opens a file picker and the bar stays open", await UntilAsync(() => N.WindowClasses().Any(c => c.Contains("OpenPanel")), 4000) && _window.IsVisible,
             string.Join(",", N.WindowClasses()));
-        N.Key(N.Escape, "\u001b");
+        N.CancelOpenPanel();
         Check("canceling the picker keeps the data path and the page", await UntilAsync(() => !N.WindowClasses().Any(c => c.Contains("OpenPanel")), 4000)
             && _window.IsVisible && page.IsVisible && Controller.Config.DataPath == _vaultPath);
         await UntilAsync(() => N.KeyWindow != 0 && N.AppIsActive);
