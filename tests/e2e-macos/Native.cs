@@ -80,6 +80,18 @@ internal static class Native
         return names;
     }
 
+    public static bool OpenPanelVisible()
+    {
+        var windows = ObjC.Send(App, ObjC.Sel("windows"));
+        for (var i = 0L; i < ObjC.SendLong(windows, ObjC.Sel("count")); i++)
+        {
+            var window = ObjC.Send(windows, ObjC.Sel("objectAtIndex:"), (nint)i);
+            var name = ObjC.ToManaged(ObjC.Send(ObjC.Send(window, ObjC.Sel("className")), ObjC.Sel("description")));
+            if (name?.Contains("OpenPanel") == true && ObjC.SendLong(window, ObjC.Sel("isVisible")) != 0) return true;
+        }
+        return false;
+    }
+
     /// <summary>Cancels an open file picker directly: on a runner the picker is often not the key window, so a key never reaches it.</summary>
     public static bool CancelOpenPanel()
     {

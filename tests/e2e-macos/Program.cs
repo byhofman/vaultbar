@@ -553,8 +553,9 @@ internal static class Program
         Check("Change… opens a file picker and the bar stays open", await UntilAsync(() => N.WindowClasses().Any(c => c.Contains("OpenPanel")), 4000) && _window.IsVisible,
             string.Join(",", N.WindowClasses()));
         N.CancelOpenPanel();
-        Check("canceling the picker keeps the data path and the page", await UntilAsync(() => !N.WindowClasses().Any(c => c.Contains("OpenPanel")), 4000)
-            && _window.IsVisible && page.IsVisible && Controller.Config.DataPath == _vaultPath);
+        Check("canceling the picker keeps the data path and the page", await UntilAsync(() => !N.OpenPanelVisible(), 4000)
+            && _window.IsVisible && page.IsVisible && Controller.Config.DataPath == _vaultPath,
+            $"panel={N.OpenPanelVisible()} bar={_window.IsVisible} page={page.IsVisible} path={Controller.Config.DataPath == _vaultPath}");
         await UntilAsync(() => N.KeyWindow != 0 && N.AppIsActive);
         N.Key(N.Escape, "\u001b");
         Check("Esc leaves the page for the search", await UntilAsync(() => !page.IsVisible && Find<TextBox>("SearchBox").IsVisible) && _window.IsVisible);
