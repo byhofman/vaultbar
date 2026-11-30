@@ -51,13 +51,13 @@ Then press **Ctrl+Shift+Space** (macOS: **⌥⌘\\**, or **⌘⇧Space** up to m
 > On a work device whose security is managed (Intune), a local exclusion may not count; ask your administrator.
 
 **macOS disk image:** each release also has `vaultbar-osx-arm64.dmg` (Apple Silicon) and `vaultbar-osx-x64.dmg` (Intel).
-Drag Vaultbar to Applications. From v0.6.1 the macOS builds are signed with Vaultbar's Developer ID and notarized by
-Apple, so a browser download opens without a warning.
+Drag Vaultbar to Applications. Until releases are signed with a Developer ID, a browser download needs **System Settings ›
+Privacy & Security › Open Anyway** once; the one-liner above does not.
 
 | | Windows | Linux | macOS |
 | --- | --- | --- | --- |
 | Installs to | `%LOCALAPPDATA%\Programs\Vaultbar\vaultbar.exe` | `~/.local/bin/vaultbar` | `/Applications/Vaultbar.app` (or `~/Applications`), CLI link in `~/.local/bin` |
-| Also | Start-menu shortcut, adds itself to the user `PATH` | GNOME on Wayland: binds the shortcut | Checks the app is signed by Vaultbar's Developer ID and accepted by Gatekeeper |
+| Also | Start-menu shortcut, adds itself to the user `PATH` | GNOME on Wayland: binds the shortcut | While releases are unsigned: clears the download quarantine, ad-hoc signs the app |
 
 **Uninstall**
 
@@ -95,7 +95,7 @@ IP address, which a shared office or VPN address can use up), set `GITHUB_TOKEN`
   first time.
 - **Bitwarden from the Mac App Store:** its data sits in its app container, which macOS protects. Allow Vaultbar once
   under **System Settings › Privacy & Security › Files & Folders**, at Bitwarden's entry under Vaultbar; macOS does
-  not ask. If that switch was on for a version before v0.6.1, it can turn itself off: turn it off and on again, then
+  not ask. While releases are ad-hoc signed, an update can turn that switch off: turn it off and on again, then
   restart Vaultbar.
 
 ## Coming from 1Password
@@ -254,9 +254,8 @@ hand, or use Settings.
 - Nothing secret is logged. The log (`vaultbar.log` in the cache folder) records errors as exception types and codes,
   never messages, names or values.
 - The installers check every download against the SHA-256 digest GitHub records for the release asset and refuse a
-  mismatch. That proves the file is the one in the release, not who built it. On macOS, releases from v0.6.1 are signed
-  and notarized, and the installer refuses one not signed by Vaultbar's Developer ID or not accepted by Gatekeeper.
-  Windows releases are not signed yet, and its installer says so ("Unsigned build"). For an unsigned build, with GitHub
+  mismatch. That proves the file is the one in the release, not who built it. **Releases are not signed yet**, and the
+  installers say so ("Unsigned build"). For an unsigned build, with GitHub
   CLI signed in, the installers also check the build attestation (that the file came from this repository's release
   workflow at that tag) and refuse one that does not verify; releases before v0.4.0 have none. Once Windows releases are signed, its installer refuses anything without Vaultbar's Authenticode subject
   and stops clearing the mark of the web.
@@ -292,7 +291,7 @@ Requires the .NET 10 SDK.
 
 macOS builds need a Mac, for the Touch ID library; `packaging/macos/package.sh` makes the dmg. Pushing a `v*` tag builds all
 platforms on GitHub Actions and publishes them as a release (`.github/workflows/release.yml`). With the `APPLE_*` repository
-secrets set, the release is signed and notarized.
+secrets set and the `APPLE_SIGNING_ENABLED` repository variable `true`, the release is signed and notarized.
 
 ```powershell
 dotnet test                       # unit + vault round-trip tests

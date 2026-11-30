@@ -4,16 +4,17 @@
 #   curl -fsSL https://raw.githubusercontent.com/byhofman/vaultbar/main/install/install-macos.sh | zsh -s -- --uninstall
 # Options: --uninstall  --version vX.Y.Z  --archive path.tar.gz [--sha256 hex]  --repo owner/name  --no-start  --dir path
 # A download is checked against the SHA-256 digest GitHub records for the release asset, and refused if it differs.
-# From v0.6.1 the app must carry Vaultbar's Developer ID (team_id below) and pass Gatekeeper, or nothing is installed.
-# An older release is unsigned: with GitHub CLI signed in, its build attestation must verify instead.
+# From first_signed (below) the app must carry Vaultbar's Developer ID (team_id) and pass Gatekeeper, or nothing is
+# installed. An older release, or any while first_signed is empty, is unsigned: with GitHub CLI signed in, its build
+# attestation must verify instead.
 # GITHUB_TOKEN, when set, authenticates the release lookup; anonymous lookups share a 60-an-hour limit per IP address.
 set -euo pipefail
 
 # The Apple Team ID that signs Vaultbar releases. VAULTBAR_EXPECT_TEAM_ID only exists for the tests: empty to install
 # a local unsigned build, or another Team ID to see a signed one refused.
 team_id=${VAULTBAR_EXPECT_TEAM_ID-4M3M8VD427}
-# The first release signed with that Developer ID; an older one installs as the unsigned build it is.
-first_signed=0.6.1
+# The first release signed with that Developer ID, empty while none is; an older one installs as the unsigned build it is.
+first_signed=""
 # The first release built with an attestation; older ones have none to check.
 first_attested=0.4.0
 
@@ -92,7 +93,7 @@ older_than() { # older_than 0.3.1 0.4.0
   for i in 1 2 3; do (( ${a[i]:-0} < ${b[i]:-0} )) && return 0; (( ${a[i]:-0} > ${b[i]:-0} )) && return 1; done
   return 1
 }
-if [[ -n ${release_tag:-} ]] && older_than "${release_tag#v}" $first_signed; then team_id=""; fi
+if [[ -n ${release_tag:-} ]] && { [[ -z $first_signed ]] || older_than "${release_tag#v}" $first_signed; }; then team_id=""; fi
 
 if [[ -n $team_id ]]; then
   # Signed releases: the Developer ID must be ours and Gatekeeper must accept the app, notarization included.

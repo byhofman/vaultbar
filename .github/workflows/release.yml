@@ -42,16 +42,17 @@ jobs:
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
           ./build.ps1 -Runtime osx-arm64,osx-x64 -Version $version
 
-      # Only a release gets the signing secrets; every other run proves the packaging with an ad-hoc signature.
+      # Only a release, and only once APPLE_SIGNING_ENABLED is true, gets the signing secrets; every other run proves the
+      # packaging with an ad-hoc signature.
       - name: Package
         env:
-          APPLE_CERTIFICATE_P12: ${{ github.ref_type == 'tag' && secrets.APPLE_CERTIFICATE_P12 || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ github.ref_type == 'tag' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ github.ref_type == 'tag' && secrets.APPLE_SIGNING_IDENTITY || '' }}
-          APPLE_ID: ${{ github.ref_type == 'tag' && secrets.APPLE_ID || '' }}
-          APPLE_TEAM_ID: ${{ github.ref_type == 'tag' && secrets.APPLE_TEAM_ID || '' }}
-          APPLE_APP_PASSWORD: ${{ github.ref_type == 'tag' && secrets.APPLE_APP_PASSWORD || '' }}
-          APPLE_PROVISIONING_PROFILE: ${{ github.ref_type == 'tag' && secrets.APPLE_PROVISIONING_PROFILE || '' }}
+          APPLE_CERTIFICATE_P12: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_CERTIFICATE_P12 || '' }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_SIGNING_IDENTITY || '' }}
+          APPLE_ID: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_TEAM_ID: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_TEAM_ID || '' }}
+          APPLE_APP_PASSWORD: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_APP_PASSWORD || '' }}
+          APPLE_PROVISIONING_PROFILE: ${{ github.ref_type == 'tag' && vars.APPLE_SIGNING_ENABLED == 'true' && secrets.APPLE_PROVISIONING_PROFILE || '' }}
         run: packaging/macos/package.sh dist osx-arm64 osx-x64
 
       - name: Disk image
