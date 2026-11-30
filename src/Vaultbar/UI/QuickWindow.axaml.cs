@@ -334,6 +334,11 @@ public partial class QuickWindow : Window
         else
         {
             foreach (var item in Matcher.Search(items, query, _app.Usage)) _rows.Add(MakeRow(item));
+            if (Matcher.AsksForSettings(query))
+            {
+                _rows.Add(new HeaderRow("VAULTBAR"));
+                _rows.Add(new ActionRow("Settings", $"Hotkey, lock, clipboard and more · {KeyCaps.Primary} ,", "IconSettings", OpenSettings));
+            }
             if (_rows.Count == 0) ShowMessage($"No items match “{query.Trim()}”", "Search matches names, usernames, websites and folders.");
         }
 
@@ -361,11 +366,12 @@ public partial class QuickWindow : Window
     }
 
     private VaultItem? SelectedItem => _selected >= 0 && _selected < _rows.Count && _rows[_selected] is ResultRow r ? r.Item : null;
+    private ActionRow? SelectedAction => _selected >= 0 && _selected < _rows.Count ? _rows[_selected] as ActionRow : null;
 
     private int NextResult(int from, int direction)
     {
         for (var i = from + direction; i >= 0 && i < _rows.Count; i += direction)
-            if (_rows[i] is ResultRow) return i;
+            if (_rows[i] is ResultRow or ActionRow) return i;
         return -1;
     }
 
@@ -377,12 +383,18 @@ public partial class QuickWindow : Window
             UpdateFooter();
         }
         if (index < 0) return;
-        if (_selected >= 0 && _selected < _rows.Count && _rows[_selected] is ResultRow old) old.IsSelected = false;
+        if (_selected >= 0 && _selected < _rows.Count) SetSelected(_rows[_selected], false);
         _selected = index;
-        if (_rows[index] is ResultRow row) row.IsSelected = true;
+        SetSelected(_rows[index], true);
         var target = index == NextResult(-1, 1) ? 0 : index;
         Dispatcher.UIThread.Post(() => Results.ContainerFromIndex(target)?.BringIntoView(), DispatcherPriority.Loaded);
         UpdateHints();
+    }
+
+    private static void SetSelected(object row, bool selected)
+    {
+        if (row is ResultRow result) result.IsSelected = selected;
+        else if (row is ActionRow action) action.IsSelected = selected;
     }
 
     private void Move(int steps)
@@ -509,6 +521,9 @@ public partial class QuickWindow : Window
             case Key.Tab:
             case Key.Right when SearchBox.CaretIndex >= (SearchBox.Text?.Length ?? 0) && SearchBox.SelectionStart == SearchBox.SelectionEnd:
                 if (item != null) _ = OpenDetailsAsync(item);
+                return true;
+            case Key.Enter when SelectedAction is { } action:
+                action.Run();
                 return true;
             case Key.Enter when item != null:
                 // Alt+Enter is 1Password's "open the website"; Ctrl+Enter is the Bitwarden-style one.
@@ -1041,6 +1056,9 @@ public partial class QuickWindow : Window
                 }
                 hints.Add((["Tab"], "Details"));
                 break;
+            case Mode.Search when SelectedAction != null:
+                hints.Add((["Enter"], "Open"));
+                break;
             case Mode.Search:
                 hints.Add((["F1"], "Shortcuts"));
                 hints.Add((["Esc"], "Close"));
@@ -1070,12 +1088,31 @@ public partial class QuickWindow : Window
             group.Children.Add(new TextBlock { Text = label, Classes = { "hint" }, Margin = new Thickness(4, 0, 0, 0) });
             Hints.Children.Add(group);
         }
+        if (_mode == Mode.Search) AddHintIfItFits([KeyCaps.Primary, ","], "Settings");
+    }
+
+    private void AddHintIfItFits(string[] keys, string label)
+    {
+        var group = KeyCaps.Draw(keys);
+        group.Children.Add(new TextBlock { Text = label, Classes = { "hint" }, Margin = new Thickness(4, 0, 0, 0) });
+        Hints.Children.Add(group);
+        var available = Width - Frame.Margin.Left - Frame.Margin.Right - 2 - 40;
+        Hints.Measure(Size.Infinity);
+        if (Hints.DesiredSize.Width > available) Hints.Children.Remove(group);
     }
 
     private void OnResultPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _app.Vault.Touch();
-        if (_mode != Mode.Search || e.Source is not StyledElement { DataContext: ResultRow row }) return;
+        if (_mode != Mode.Search) return;
+        if (e.Source is StyledElement { DataContext: ActionRow action })
+        {
+            Select(_rows.IndexOf(action));
+            action.Run();
+            e.Handled = true;
+            return;
+        }
+        if (e.Source is not StyledElement { DataContext: ResultRow row }) return;
         var index = _rows.IndexOf(row);
         if (index < 0) return;
         Select(index);
