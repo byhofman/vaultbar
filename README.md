@@ -12,52 +12,6 @@ without leaving the app you are in.
   unlocks it with your master password, offline.
 - Auto-types into the window you came from, like 1Password's Quick Access and Bitwarden's own browser autofill.
 
-## Coming from 1Password
-
-Vaultbar keeps 1Password's Quick Access habits: the same copy keys, Enter to fill, Esc to clear. To move your
-items, export them from 1Password and import the file into Bitwarden ([Bitwarden's guide](https://bitwarden.com/help/import-from-1password/));
-once the Bitwarden desktop app has synced, they show up in Vaultbar.
-
-The keys below are the ones on 1Password's [keyboard shortcuts](https://support.1password.com/keyboard-shortcuts/) page
-(checked 2026-11-13).
-
-| 1Password Quick Access | Vaultbar |
-| --- | --- |
-| Ctrl+Shift+Space opens it (macOS: ⌥⌘\\, or ⇧⌘Space up to macOS 26) | Same, configurable |
-| Esc clears the search | Same; a second Esc closes the bar |
-| Ctrl+C copies the username, Ctrl+Shift+C the password, Ctrl+Alt+C the one-time code | Same (macOS ⌘C, ⌘⇧C, ⌘⌥C). Bitwarden's Ctrl+U, Ctrl+P and Ctrl+T also work |
-| Alt+Enter opens the website and fills it | Alt+Enter or Ctrl+Enter opens the website. Enter types `username ⇥ password` into the app you came from, then copies the one-time code |
-| → shows the item's actions | Tab or → shows the item's fields, each one copyable |
-| Ctrl+Shift+O opens the item in the app | Opens it in the Bitwarden web vault |
-| Ctrl+O opens the item details in a new window | Ctrl+O opens the website; Tab shows the details |
-
-## Keys
-
-| Key | Search list | Item details |
-| --- | --- | --- |
-| type | search | |
-| ↑ ↓ PgUp PgDn | select | select field |
-| Enter | logins: **auto-type**; notes: copy; others: details | copy field |
-| Shift+Enter | auto-type password only | |
-| Ctrl+Enter / Alt+Enter / Ctrl+O | open website | open website (Ctrl+Enter) |
-| Ctrl+C | copy username (card number, note, public key) | copy field |
-| Ctrl+Shift+C | copy password (card code, private key) | |
-| Ctrl+U / Ctrl+P | copy username / password (Bitwarden's keys) | |
-| Ctrl+Alt+C / Ctrl+T | copy one-time code | |
-| Ctrl+Shift+U | copy website | copy website |
-| Ctrl+Shift+O | open in the Bitwarden web vault | open in the Bitwarden web vault |
-| Tab / → | details | |
-| Space | | reveal hidden field |
-| Esc | clear search, then close | back |
-| Ctrl+L | lock | lock |
-| F1 / Ctrl+/ | keyboard shortcuts | keyboard shortcuts |
-| Ctrl+, | settings | settings |
-
-On macOS use ⌘ instead of Ctrl, and ⌥ for Alt. Items with **master password re-prompt** ask for the master password once per opening, as in
-Bitwarden (or Windows Hello / Touch ID with `repromptWithQuickUnlock`). On the unlock screen, Ctrl+H (macOS ⌘R) retries Windows Hello or Touch ID.
-
-![Item details](docs/details.png)
-
 ## Install
 
 You need the **Bitwarden desktop app**, logged in once. Vaultbar reads its local data and picks up changes as soon as
@@ -143,6 +97,52 @@ IP address, which a shared office or VPN address can use up), set `GITHUB_TOKEN`
   under **System Settings › Privacy & Security › Files & Folders**, at Bitwarden's entry under Vaultbar; macOS does
   not ask. If that switch was on for a version before v0.6.1, it can turn itself off: turn it off and on again, then
   restart Vaultbar.
+
+## Coming from 1Password
+
+Vaultbar keeps 1Password's Quick Access habits: the same copy keys, Enter to fill, Esc to clear. To move your
+items, export them from 1Password and import the file into Bitwarden ([Bitwarden's guide](https://bitwarden.com/help/import-from-1password/));
+once the Bitwarden desktop app has synced, they show up in Vaultbar.
+
+The keys below are the ones on 1Password's [keyboard shortcuts](https://support.1password.com/keyboard-shortcuts/) page
+(checked 2026-11-13).
+
+| 1Password Quick Access | Vaultbar |
+| --- | --- |
+| Ctrl+Shift+Space opens it (macOS: ⌥⌘\\, or ⇧⌘Space up to macOS 26) | Same, configurable |
+| Esc clears the search | Same; a second Esc closes the bar |
+| Ctrl+C copies the username, Ctrl+Shift+C the password, Ctrl+Alt+C the one-time code | Same (macOS ⌘C, ⌘⇧C, ⌘⌥C). Bitwarden's Ctrl+U, Ctrl+P and Ctrl+T also work |
+| Alt+Enter opens the website and fills it | Alt+Enter or Ctrl+Enter opens the website. Enter types `username ⇥ password` into the app you came from, then copies the one-time code |
+| → shows the item's actions | Tab or → shows the item's fields, each one copyable |
+| Ctrl+Shift+O opens the item in the app | Opens it in the Bitwarden web vault |
+| Ctrl+O opens the item details in a new window | Ctrl+O opens the website; Tab shows the details |
+
+## Keys
+
+| Key | Search list | Item details |
+| --- | --- | --- |
+| type | search | |
+| ↑ ↓ PgUp PgDn | select | select field |
+| Enter | logins: **auto-type**; notes: copy; others: details | copy field |
+| Shift+Enter | auto-type password only | |
+| Ctrl+Enter / Alt+Enter / Ctrl+O | open website | open website (Ctrl+Enter) |
+| Ctrl+C | copy username (card number, note, public key) | copy field |
+| Ctrl+Shift+C | copy password (card code, private key) | |
+| Ctrl+U / Ctrl+P | copy username / password (Bitwarden's keys) | |
+| Ctrl+Alt+C / Ctrl+T | copy one-time code | |
+| Ctrl+Shift+U | copy website | copy website |
+| Ctrl+Shift+O | open in the Bitwarden web vault | open in the Bitwarden web vault |
+| Tab / → | details | |
+| Space | | reveal hidden field |
+| Esc | clear search, then close | back |
+| Ctrl+L | lock | lock |
+| F1 / Ctrl+/ | keyboard shortcuts | keyboard shortcuts |
+| Ctrl+, | settings | settings |
+
+On macOS use ⌘ instead of Ctrl, and ⌥ for Alt. Items with **master password re-prompt** ask for the master password once per opening, as in
+Bitwarden (or Windows Hello / Touch ID with `repromptWithQuickUnlock`). On the unlock screen, Ctrl+H (macOS ⌘R) retries Windows Hello or Touch ID.
+
+![Item details](docs/details.png)
 
 ## Command line
 
