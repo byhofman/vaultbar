@@ -521,6 +521,7 @@ public partial class QuickWindow : Window
             case Key.Tab:
             case Key.Right when SearchBox.CaretIndex >= (SearchBox.Text?.Length ?? 0) && SearchBox.SelectionStart == SearchBox.SelectionEnd:
                 if (item != null) _ = OpenDetailsAsync(item);
+                else SelectedAction?.Run();
                 return true;
             case Key.Enter when SelectedAction is { } action:
                 action.Run();
@@ -1058,6 +1059,7 @@ public partial class QuickWindow : Window
                 break;
             case Mode.Search when SelectedAction != null:
                 hints.Add((["Enter"], "Open"));
+                hints.Add((["→"], "Open"));
                 break;
             case Mode.Search:
                 hints.Add((["F1"], "Shortcuts"));
