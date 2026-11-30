@@ -38,7 +38,9 @@ $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Vaultbar.lnk'
 
 function Stop-Vaultbar {
     if (Test-Path $exe) { Start-Process $exe -ArgumentList quit -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue }
-    Get-Process vaultbar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+    $running = @(Get-Process vaultbar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
+    $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 }
 
 function Set-UserPath([bool]$add) {
@@ -121,7 +123,11 @@ try {
 
     Stop-Vaultbar
     New-Item -ItemType Directory $InstallDir -Force | Out-Null
-    Copy-Item "$tmp\x\vaultbar.exe" $exe -Force
+    # Windows can hold the old exe for a moment after its process exited, and antivirus can scan it.
+    for ($try = 1; ; $try++) {
+        try { Copy-Item "$tmp\x\vaultbar.exe" $exe -Force -ErrorAction Stop; break }
+        catch [System.IO.IOException] { if ($try -ge 20) { throw }; Start-Sleep -Milliseconds 500 }
+    }
     # SmartScreen judges a signed exe by its signature, so a signed one keeps its mark of the web.
     if (-not $ExpectedSigner) { Unblock-File $exe }
 
