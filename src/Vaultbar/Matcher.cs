@@ -50,6 +50,15 @@ public static partial class Matcher
             .ToList();
     }
 
+    private static readonly string[] SettingsWords = ["settings", "preferences", "options", "configuration"];
+
+    /// <summary>Whether a search is for Vaultbar's own settings: three letters or more of one of their names.</summary>
+    public static bool AsksForSettings(string query)
+    {
+        var q = query.Trim();
+        return q.Length >= 3 && SettingsWords.Any(w => w.StartsWith(q, StringComparison.OrdinalIgnoreCase));
+    }
+
     internal static double Field(string field, string token)
     {
         if (field.Length == 0) return 0;

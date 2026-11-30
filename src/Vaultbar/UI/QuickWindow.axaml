@@ -49,6 +49,20 @@
               <DataTemplate DataType="ui:HeaderRow">
                 <TextBlock Classes="section" Text="{Binding Text}" />
               </DataTemplate>
+              <DataTemplate DataType="ui:ActionRow">
+                <Border Classes="row" Classes.selected="{Binding IsSelected}" Height="50" Margin="8,1" Padding="12,0">
+                  <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Width="30" Height="30" CornerRadius="7" Background="{DynamicResource BqTile}" VerticalAlignment="Center">
+                      <PathIcon Data="{Binding Icon}" Width="16" Height="16" Foreground="{DynamicResource BqMuted}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="1">
+                      <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BqText}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{DynamicResource BqMuted}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <PathIcon Grid.Column="2" Classes="chevron" Data="{StaticResource IconChevron}" Width="16" Height="16" IsVisible="{Binding IsSelected}" />
+                  </Grid>
+                </Border>
+              </DataTemplate>
               <DataTemplate DataType="ui:ResultRow">
                 <Border Classes="row" Classes.selected="{Binding IsSelected}" Height="50" Margin="8,1" Padding="12,0">
                   <Grid ColumnDefinitions="Auto,*,Auto">
