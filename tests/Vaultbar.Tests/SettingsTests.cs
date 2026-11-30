@@ -17,6 +17,17 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Theory]
+    [InlineData("set", true)]
+    [InlineData(" Settings ", true)]
+    [InlineData("pref", true)]
+    [InlineData("options", true)]
+    [InlineData("se", false)]
+    [InlineData("setup", false)]
+    [InlineData("github", false)]
+    public void Search_FindsTheSettingsPage(string query, bool expected) =>
+        Assert.Equal(expected, Matcher.AsksForSettings(query));
+
+    [Theory]
     [InlineData("0", 0, 600, null)]
     [InlineData(" 45 ", 0, 600, null)]
     [InlineData("601", 0, 600, "Enter a number from 0 to 600")]
