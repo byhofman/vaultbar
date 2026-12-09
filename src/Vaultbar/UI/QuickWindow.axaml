@@ -159,6 +159,17 @@
           <TextBlock x:Name="MessageBody" FontSize="13" Foreground="{DynamicResource BqMuted}" TextWrapping="Wrap" />
           <TextBlock x:Name="MessageError" FontSize="13" Foreground="{DynamicResource BqError}" TextWrapping="Wrap" IsVisible="False" />
         </StackPanel>
+
+        <DockPanel x:Name="UpdatePanel" IsVisible="False" Margin="20,16,20,14">
+          <StackPanel DockPanel.Dock="Top" Spacing="4">
+            <TextBlock x:Name="UpdateTitle" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource BqText}" TextWrapping="Wrap" />
+            <TextBlock x:Name="UpdateStatus" FontSize="13" Foreground="{DynamicResource BqMuted}" TextWrapping="Wrap" />
+            <TextBlock x:Name="UpdateError" FontSize="13" Foreground="{DynamicResource BqError}" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
+          <ScrollViewer x:Name="UpdateNotesScroll" MaxHeight="300" Margin="0,12,0,0" Focusable="True" HorizontalScrollBarVisibility="Disabled">
+            <TextBlock x:Name="UpdateNotes" Margin="0,0,14,0" FontSize="13" Foreground="{DynamicResource BqText}" TextWrapping="Wrap" />
+          </ScrollViewer>
+        </DockPanel>
       </Panel>
     </DockPanel>
   </Border>

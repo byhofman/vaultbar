@@ -18,7 +18,8 @@ You need the **Bitwarden desktop app**, logged in once. Vaultbar reads its local
 the desktop app syncs.
 
 Each one-liner downloads the latest release for your CPU, checks its SHA-256 digest, and installs it for the current user, without admin rights or
-prompts. It then turns on start-at-login and starts Vaultbar. Run the same line again to update.
+prompts. It then turns on start-at-login and starts Vaultbar. Run the same line again to update, or let Vaultbar update
+itself (see [Updates](#updates)).
 
 **Windows** (PowerShell)
 
@@ -150,12 +151,24 @@ Bitwarden (or Windows Hello / Touch ID with `repromptWithQuickUnlock`). On the u
 vaultbar              start (if needed) and open the search bar
 vaultbar toggle       open/close the search bar of the running instance (for desktop shortcuts)
 vaultbar settings     open the bar on its settings page
+vaultbar update       look for a newer Vaultbar and offer to install it
 vaultbar background   start without opening (used by autostart)
 vaultbar lock | quit
 vaultbar autostart on|off
 vaultbar shortcut     Linux/GNOME: bind the hotkey through GNOME settings
 vaultbar report       report an issue (see below)
 ```
+
+## Updates
+
+Once a day Vaultbar asks GitHub for the latest release. When there is a newer one, the bar's header says so, and
+**Settings › Updates**, the tray's **Update to Vaultbar …**, a search for "update" or `vaultbar update` open the update
+page with what changed. Enter downloads it and checks it as the installers do before anything is replaced: the SHA-256
+digest GitHub keeps for the asset; on macOS Vaultbar's Developer ID and Gatekeeper; on Windows and Linux, which are not
+signed yet, the build attestation when GitHub CLI is signed in (`gh auth login`). The new version is put in place of the
+old one, which keeps running until you restart it from the update page, or until it next starts. Nothing is installed
+without you pressing Enter, and **Check for updates daily** in Settings (`checkForUpdates`) turns the daily check off;
+checking by hand still works. Vaultbar has to be able to write where it is installed, which the installers make sure of.
 
 ## Reporting an issue
 
@@ -190,6 +203,7 @@ hand, or use Settings.
 | `hideAfterCopy` | `true` | Close the bar after copying |
 | `showFavicons` | `true` | Website icons from Bitwarden's icon service (also honours the desktop app's setting) |
 | `dataPath` | `null` | Path to the desktop app's `data.json` if it is not in the standard place |
+| `checkForUpdates` | `true` | Ask GitHub once a day whether a newer Vaultbar is released (see [Updates](#updates)); installing it is always your choice |
 | `hideFromScreenCapture` | `true` | Keep the search bar out of screenshots, recordings and screen sharing (Windows, macOS) |
 | `windowsHello` | `true` | Offer Windows Hello unlock after a master-password unlock. Off, Vaultbar never asks for it. Whether it is set up for the signed-in account is the *Unlock with Windows Hello* switch in Settings and the tray menu, which both turn it on and off; off forgets the key at once |
 | `touchId` | `true` | The same for Touch ID on macOS |
@@ -204,11 +218,12 @@ hand, or use Settings.
   account's KDF (PBKDF2-SHA256 or Argon2id). It then unwraps the user key (HKDF-stretched master key, AES-256-CBC +
   HMAC-SHA256) and decrypts organisation and per-item keys. Accounts on Bitwarden's newer "v2" format (COSE keys with
   XChaCha20-Poly1305 or XAES-256-GCM) work too. This is the same scheme the official clients use.
-- It never talks to the Bitwarden server and never writes to the vault. The only network traffic is favicons, which you
-  can turn off. They come from Bitwarden's icon service or your self-hosted server, never another host
-  named in `data.json`. Host names that only exist on a local network (IP addresses, `localhost`, `.local`, `.lan`,
+- It never talks to the Bitwarden server and never writes to the vault. Its only network traffic is favicons and the
+  update check against GitHub's releases ([Updates](#updates)), both of which you can turn off. Favicons come from
+  Bitwarden's icon service or your self-hosted server, never another host named in `data.json`. Host names that only exist on a local network (IP addresses, `localhost`, `.local`, `.lan`,
   `.internal`, `.corp`, names without a dot) are never sent to the icon service.
-  A test ([NetworkTests](tests/Vaultbar.Tests/NetworkTests.cs)) fails if any other code could reach the network.
+  The update check sends nothing but the request for the latest release; nothing from the vault is in it. A test
+  ([NetworkTests](tests/Vaultbar.Tests/NetworkTests.cs)) fails if any other code could reach the network.
 - Names, usernames and websites are decrypted for search. **Passwords, codes, notes and hidden fields stay encrypted in
   memory** until you copy, fill or reveal them. Keys sit in memory the garbage collector never moves and the system
   does not page out, and locking zeroes them; Vaultbar is excluded from crash dumps. A hibernation file, or a debugger

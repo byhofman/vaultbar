@@ -59,6 +59,15 @@ public static partial class Matcher
         return q.Length >= 3 && SettingsWords.Any(w => w.StartsWith(q, StringComparison.OrdinalIgnoreCase));
     }
 
+    private static readonly string[] UpdateWords = ["updates", "upgrade", "version"];
+
+    /// <summary>Whether a search is for updating Vaultbar, by the same rule as <see cref="AsksForSettings"/>.</summary>
+    public static bool AsksForUpdate(string query)
+    {
+        var q = query.Trim();
+        return q.Length >= 3 && UpdateWords.Any(w => w.StartsWith(q, StringComparison.OrdinalIgnoreCase));
+    }
+
     internal static double Field(string field, string token)
     {
         if (field.Length == 0) return 0;

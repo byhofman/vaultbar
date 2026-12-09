@@ -2,6 +2,24 @@
 
 Non-obvious choices a reader could not predict from the code. Newest first.
 
+## D-26 Vaultbar updates itself, checking daily unless turned off — 2026-12-09
+
+#86 asks for updates from within the app. The owner chose (2026-12-09) a daily check that is on by default, over a
+check only when asked or an opt-in. That reverses D-17's "no update available line", so the README's promise is now
+icons plus the update check, and `NetworkTests` allows `Update/Updater.cs` too. The check reads
+`releases/latest` anonymously, two minutes after start and then once a day; a failed scheduled check is only logged and
+tried again within the hour. A local build (0.0.0) never checks by itself. Nothing is downloaded until the person
+presses Enter on the update page, which shows the release notes from the tag. The download is checked as the installers
+check it (D-7, D-18): GitHub's SHA-256 digest of the asset, and on macOS the Developer ID Team ID, a strict codesign
+verify and Gatekeeper. Windows and Linux builds are unsigned, so there the build attestation must verify when GitHub CLI
+is signed in, and otherwise the page says it could not be checked, as the installers do. The release asset is the
+installer's, so the release workflow is unchanged. The copy is replaced in place: Windows renames the running exe
+to `vaultbar.exe.old` and deletes it at the next start, Linux renames over it, and macOS unpacks beside the bundle and
+swaps the two folders, since a move between volumes would fail. The running process keeps going until the person
+restarts from the page; the new one starts with `after-update` and waits up to 30 seconds for the old one to release
+the single-instance lock. An install the user cannot write to (a root-owned `/Applications`) is refused with a
+pointer to the installer, not escalated.
+
 ## D-25 Settings are a page in the bar, applied as they change — 2026-11-29
 
 The owner chose (#42) a settings page inside the bar, like the shortcut list, over a separate window: ⌘, / Ctrl+, or

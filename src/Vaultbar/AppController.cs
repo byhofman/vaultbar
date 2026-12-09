@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Vaultbar.Platform;
 using Vaultbar.UI;
+using Vaultbar.Update;
 using Vaultbar.Vault;
 
 namespace Vaultbar;
@@ -19,6 +20,7 @@ public sealed class AppController
     private NativeMenu? _trayMenu;
     private NativeMenuItem? _searchItem;
     private NativeMenuItem? _quickUnlockItem;
+    private NativeMenuItem? _updateItem;
     private bool _quickUnlockAvailable;
 
     internal AppController(IClassicDesktopStyleApplicationLifetime lifetime, IPlatform platform)
@@ -31,6 +33,7 @@ public sealed class AppController
         Usage = new UsageStore();
         Icons = new FaviconService();
         Clipboard = new SecretClipboard(platform, Config.ClipboardClearSeconds);
+        Updates = new UpdateService(new Updater(), Installation.OfThisProcess);
     }
 
     public Config Config { get; }
@@ -40,6 +43,7 @@ public sealed class AppController
     public UsageStore Usage { get; }
     public FaviconService Icons { get; }
     public SecretClipboard Clipboard { get; }
+    internal UpdateService Updates { get; }
     internal QuickWindow? Window => _window;
     public string HotkeyText { get; private set; } = "";
     internal Hotkey? CurrentHotkey => _hotkey;
@@ -91,6 +95,13 @@ public sealed class AppController
         idle.Start();
 
         CreateTrayIcon();
+        Updates.Changed += () => Dispatcher.UIThread.Post(() =>
+        {
+            UpdateTray();
+            _window?.OnUpdatesChanged();
+        });
+        _ = Task.Run(() => Updater.RemoveLeftovers(Installation.OfThisProcess()));
+        ScheduleUpdateChecks();
         if (Application.Current?.TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
         {
             activatable.Activated += (_, e) =>
@@ -131,6 +142,9 @@ public sealed class AppController
             case "settings":
                 Dispatcher.UIThread.Post(ShowSettings);
                 break;
+            case "update":
+                Dispatcher.UIThread.Post(ShowUpdate);
+                break;
             case "lock":
                 Dispatcher.UIThread.Post(Lock);
                 break;
@@ -163,6 +177,33 @@ public sealed class AppController
         }
         if (Vault.State != VaultState.Unlocked) Vault.Probe();
         _window.Present(null, settings: true);
+    }
+
+    /// <summary>Opens the update page, which looks for a newer release unless one is already found.</summary>
+    public void ShowUpdate()
+    {
+        if (_window is null) return;
+        if (!_window.IsVisible)
+        {
+            if (Vault.State != VaultState.Unlocked) Vault.Probe();
+            _window.Present(null, settings: true);
+        }
+        _window.OpenUpdate();
+        if (!Updates.HasUpdate && Updates.Stage != UpdateStage.Ready) _ = Updates.CheckAsync(quiet: false);
+    }
+
+    /// <summary>A check two minutes after start, then whenever the last one is a day old.</summary>
+    private void ScheduleUpdateChecks()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Interval = TimeSpan.FromHours(1);
+            if (!Config.CheckForUpdates || Updater.IsLocalBuild) return;
+            if (Updates.LastChecked is { } last && DateTimeOffset.UtcNow - last < TimeSpan.FromDays(1)) return;
+            _ = Updates.CheckAsync(quiet: true);
+        };
+        timer.Start();
     }
 
     /// <summary>Frees the hotkey while the settings page records a new one, so pressing the current one reaches the bar.</summary>
@@ -304,6 +345,8 @@ public sealed class AppController
         lockItem.Click += (_, _) => Lock();
         var settings = new NativeMenuItem("Settings…");
         settings.Click += (_, _) => ShowSettings();
+        _updateItem = new NativeMenuItem();
+        _updateItem.Click += (_, _) => ShowUpdate();
         var report = new NativeMenuItem("Report an issue…");
         report.Click += (_, _) => Platform.OpenUrl(IssueReport.ForThisMachine());
         var quit = new NativeMenuItem("Quit Vaultbar");
@@ -330,6 +373,7 @@ public sealed class AppController
         }
         _trayMenu.Add(new NativeMenuItemSeparator());
         _trayMenu.Add(settings);
+        _trayMenu.Add(_updateItem);
         _trayMenu.Add(report);
         _trayMenu.Add(quit);
 
@@ -345,6 +389,12 @@ public sealed class AppController
         if (_tray is null || _trayMenu is null || _searchItem is null) return;
         _searchItem.Header = $"Search vault  ({HotkeyText})";
         _tray.ToolTipText = $"Vaultbar ({HotkeyText})";
+        if (_updateItem != null)
+        {
+            _updateItem.Header = Updates.Stage == UpdateStage.Ready ? $"Restart to finish updating to {Updates.Release!.Version}…"
+                : Updates.HasUpdate ? $"Update to Vaultbar {Updates.Release!.Version}…"
+                : "Check for updates…";
+        }
         if (_quickUnlockItem is null) return;
         var show = _quickUnlockAvailable && Vault.QuickUnlock != null;
         var shown = _trayMenu.Items.Contains(_quickUnlockItem);

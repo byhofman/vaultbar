@@ -7,6 +7,7 @@ public enum SettingKind
     Text,
     Hotkey,
     File,
+    Action,
 }
 
 /// <summary>
@@ -98,8 +99,8 @@ public sealed class SettingRow : Observable
         set => Set(ref _isEditing, value, also: [nameof(ShowsValue), nameof(ShowsEditor), nameof(IsAccent)]);
     }
 
-    /// <summary>A link-like value (Change…), or a hotkey being recorded.</summary>
-    public bool IsAccent => Kind == SettingKind.File || _isEditing;
+    /// <summary>A link-like value (Change…, Check now), or a hotkey being recorded.</summary>
+    public bool IsAccent => Kind is SettingKind.File or SettingKind.Action || _isEditing;
 
     public bool ShowsEditor => _isEditing && Kind is SettingKind.Number or SettingKind.Text;
 

@@ -163,6 +163,11 @@ public partial class QuickWindow
             ReadNote = DataPathNote,
             Toggle = () => _ = PickDataFileAsync(),
         });
+
+        _settings.Add(new HeaderRow("UPDATES"));
+        _settings.Add(Switch("Check for updates daily", "Asks GitHub for the latest release once a day. Nothing is installed until you choose to",
+            () => config.CheckForUpdates, on => config.CheckForUpdates = on));
+        _settings.Add(UpdateRow());
         foreach (var row in _settings.OfType<SettingRow>()) row.Refresh();
     }
 
@@ -302,7 +307,7 @@ public partial class QuickWindow
         row.Error = null;
         switch (row.Kind)
         {
-            case SettingKind.Switch or SettingKind.File:
+            case SettingKind.Switch or SettingKind.File or SettingKind.Action:
                 row.Toggle?.Invoke();
                 row.Refresh();
                 RefreshSettings();
@@ -526,6 +531,7 @@ public partial class QuickWindow
                 SettingKind.Switch => row.IsOn ? "Turn off" : "Turn on",
                 SettingKind.Hotkey => "Record",
                 SettingKind.File => "Choose file",
+                SettingKind.Action => "Open",
                 _ => "Edit",
             }));
         }
