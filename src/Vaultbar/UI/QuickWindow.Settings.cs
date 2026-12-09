@@ -381,6 +381,24 @@ public partial class QuickWindow
             }
         }
 
+        if (SearchBox.IsFocused)
+        {
+            switch (e.Key)
+            {
+                case Key.Escape:
+                    CloseSettings();
+                    return true;
+                case Key.Down or Key.Enter:
+                    FocusSettings();
+                    SelectSetting(_settingSelected);
+                    return true;
+                case Key.Up or Key.PageUp or Key.PageDown:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         var row = SelectedSetting;
         switch (e.Key)
         {
@@ -389,6 +407,9 @@ public partial class QuickWindow
                 return true;
             case Key.Down:
                 MoveSetting(1);
+                return true;
+            case Key.Up when _settingSelected == NextSetting(-1, 1) && CanSearchFromSettings:
+                FocusSearchFromSettings();
                 return true;
             case Key.Up:
                 MoveSetting(-1);
@@ -407,6 +428,10 @@ public partial class QuickWindow
                 RefreshSettings();
                 Toast("Vaultbar finds the Bitwarden data by itself again");
                 return true;
+            case Key.Back when CanSearchFromSettings:
+                FocusSearchFromSettings();
+                if (SearchBox.Text is { Length: > 0 } text) SearchBox.Text = text[..^1];
+                return true;
             case Key.W when primary:
                 Dismiss();
                 return true;
@@ -416,6 +441,26 @@ public partial class QuickWindow
             default:
                 return true;
         }
+    }
+
+    /// <summary>The search box stays above the settings while there is a vault to search.</summary>
+    private bool CanSearchFromSettings => _app.Vault.State == VaultState.Unlocked && _notice is null;
+
+    private void FocusSearchFromSettings()
+    {
+        StopEditingSetting();
+        SearchBox.Focus();
+        SearchBox.CaretIndex = SearchBox.Text?.Length ?? 0;
+        SearchBox.SelectionStart = SearchBox.SelectionEnd = SearchBox.CaretIndex;
+    }
+
+    /// <summary>The search was edited: the bar shows its results, as it would for any search.</summary>
+    private void SearchFromSettings()
+    {
+        StopEditingSetting();
+        _settings.Clear();
+        RestoreMode(Mode.Search);
+        Refresh();
     }
 
     private void RecordHotkey(SettingRow row, KeyEventArgs e)
@@ -465,6 +510,12 @@ public partial class QuickWindow
         {
             hints.Add((["Enter"], "Save"));
             hints.Add((["Esc"], "Cancel"));
+            return;
+        }
+        if (SearchBox.IsFocused)
+        {
+            hints.Add((["↓"], "Settings"));
+            hints.Add((["Esc"], "Back"));
             return;
         }
         hints.Add((["↑", "↓"], "Select"));
