@@ -23,6 +23,7 @@ public partial class QuickWindow : Window
         Reprompt,
         Help,
         Settings,
+        Update,
     }
 
     private static readonly KeyModifiers Primary = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
@@ -180,8 +181,9 @@ public partial class QuickWindow : Window
             _keptQuery = null;
         }
         if (!IsVisible) return;
-        if (_mode == Mode.Settings)
+        if (_mode is Mode.Settings or Mode.Update)
         {
+            if (_mode == Mode.Update) return;
             var searching = SearchBox.IsFocused;
             SetMode(Mode.Settings);
             if (searching && !SearchBox.IsVisible) FocusSettings();
@@ -271,8 +273,10 @@ public partial class QuickWindow : Window
         _mode = mode;
         var passwordInput = mode is Mode.Locked or Mode.Reprompt || mode == Mode.Busy && PasswordBox.IsVisible;
         var searchFromSettings = mode == Mode.Settings && CanSearchFromSettings;
-        SearchBox.IsVisible = !passwordInput && (mode != Mode.Settings || searchFromSettings);
-        HeaderTitle.IsVisible = mode == Mode.Settings && !searchFromSettings;
+        SearchBox.IsVisible = !passwordInput && mode != Mode.Update && (mode != Mode.Settings || searchFromSettings);
+        HeaderTitle.IsVisible = mode == Mode.Update || mode == Mode.Settings && !searchFromSettings;
+        HeaderTitle.Text = mode == Mode.Update ? "Updates" : "Settings";
+        UpdatePanel.IsVisible = mode == Mode.Update;
         SettingsScroll.IsVisible = mode == Mode.Settings;
         PasswordBox.IsVisible = passwordInput;
         SearchBox.IsReadOnly = mode != Mode.Search && !searchFromSettings;
@@ -283,7 +287,7 @@ public partial class QuickWindow : Window
         MessagePanel.IsVisible = mode is Mode.Message or Mode.Locked or Mode.Reprompt or Mode.Busy
                                  || mode == Mode.Search && _rows.Count == 0;
         var locked = passwordInput || mode == Mode.Message;
-        HeaderIcon.Data = ResultRow.Resource(locked ? "IconLock" : mode == Mode.Settings ? "IconSettings" : "IconSearch");
+        HeaderIcon.Data = ResultRow.Resource(locked ? "IconLock" : mode == Mode.Settings ? "IconSettings" : mode == Mode.Update ? "IconUpdate" : "IconSearch");
         HeaderIcon.Classes.Set("locked", locked);
         if (mode != Mode.Busy) MessageError.IsVisible = false;
         PasswordBox.Watermark = "Master password";
@@ -296,6 +300,7 @@ public partial class QuickWindow : Window
     private void FocusInput()
     {
         if (_mode == Mode.Settings) FocusSettings();
+        else if (_mode == Mode.Update) UpdateNotesScroll.Focus();
         else if (PasswordBox.IsVisible) PasswordBox.Focus();
         else SearchBox.Focus();
     }
@@ -353,6 +358,11 @@ public partial class QuickWindow : Window
             {
                 _rows.Add(new HeaderRow("VAULTBAR"));
                 _rows.Add(new ActionRow("Settings", $"Hotkey, lock, clipboard and more · {KeyCaps.Primary} ,", "IconSettings", OpenSettings));
+            }
+            if (Matcher.AsksForUpdate(query))
+            {
+                if (!Matcher.AsksForSettings(query)) _rows.Add(new HeaderRow("VAULTBAR"));
+                _rows.Add(new ActionRow(UpdateActionTitle, UpdateActionSubtitle, "IconUpdate", _app.ShowUpdate));
             }
             if (_rows.Count == 0) ShowMessage($"No items match “{query.Trim()}”", "Search matches names, usernames, websites and folders.");
         }
@@ -435,13 +445,13 @@ public partial class QuickWindow : Window
 
         if (e.Key == Key.OemComma && primary && _mode != Mode.Busy && _editingSetting is null)
         {
-            if (_mode == Mode.Settings) CloseSettings();
+            if (_mode is Mode.Settings or Mode.Update) CloseSettings();
             else OpenSettings();
             e.Handled = true;
             return;
         }
 
-        if (e.Key == Key.Escape && _mode is not (Mode.Details or Mode.Reprompt or Mode.Search or Mode.Help or Mode.Settings))
+        if (e.Key == Key.Escape && _mode is not (Mode.Details or Mode.Reprompt or Mode.Search or Mode.Help or Mode.Settings or Mode.Update))
         {
             Dismiss();
             e.Handled = true;
@@ -467,6 +477,9 @@ public partial class QuickWindow : Window
                 break;
             case Mode.Settings:
                 e.Handled = HandleSettingsKey(e, primary);
+                break;
+            case Mode.Update:
+                e.Handled = HandleUpdateKey(e, primary);
                 break;
             case Mode.Message:
                 if (e.Key == Key.Enter)
@@ -1021,6 +1034,7 @@ public partial class QuickWindow : Window
         HeaderStatus.Text = _mode is Mode.Search or Mode.Details && vault.State == VaultState.Unlocked
             ? $"{vault.Items.Count} items{(vault.LastSync is { } s ? " · synced " + Ago(s) : "")}"
             : _app.HotkeyError != null && _mode == Mode.Locked ? "Global hotkey unavailable" : "";
+        if (_mode == Mode.Search && UpdateWaiting is { } waiting) HeaderStatus.Text += (HeaderStatus.Text.Length > 0 ? " · " : "") + waiting;
         ToolTip.SetTip(HeaderStatus, _app.HotkeyError);
     }
 
@@ -1095,6 +1109,9 @@ public partial class QuickWindow : Window
                 break;
             case Mode.Settings:
                 AddSettingsHints(hints);
+                break;
+            case Mode.Update:
+                AddUpdateHints(hints);
                 break;
         }
 

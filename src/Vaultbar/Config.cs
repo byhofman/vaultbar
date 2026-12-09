@@ -38,6 +38,9 @@ public sealed class Config
     public int QuickUnlockMaxAgeDays { get; set; } = 14;
     public string? DataPath { get; set; }
 
+    /// <summary>Asks GitHub once a day whether a newer Vaultbar is released; installing it is always the person's choice.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     /// <summary>
     /// Set once Vaultbar has moved the hotkey off ⌘⇧Space for macOS 27, so a hotkey chosen after that, ⌘⇧Space
     /// included, is never moved again (#76).

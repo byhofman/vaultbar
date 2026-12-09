@@ -11,4 +11,5 @@ namespace Vaultbar;
     DefaultIgnoreCondition = JsonIgnoreCondition.Never)]
 [JsonSerializable(typeof(Config))]
 [JsonSerializable(typeof(Dictionary<string, UsageEntry>))]
+[JsonSerializable(typeof(Update.GitHubRelease))]
 internal partial class JsonCtx : JsonSerializerContext;

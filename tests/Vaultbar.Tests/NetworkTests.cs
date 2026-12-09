@@ -4,8 +4,8 @@ using Xunit;
 namespace Vaultbar.Tests;
 
 /// <summary>
-/// The README promises that the only network traffic is website icons. This keeps the promise checkable: any new code
-/// that could reach the network has to show up here first.
+/// The README promises that the only network traffic is website icons and the update check. This keeps the promise
+/// checkable: any new code that could reach the network has to show up here first.
 /// </summary>
 public partial class NetworkTests
 {
@@ -13,7 +13,7 @@ public partial class NetworkTests
     private static partial Regex NetworkApi();
 
     [Fact]
-    public void OnlyTheIconServiceTouchesTheNetwork()
+    public void OnlyTheIconServiceAndTheUpdaterTouchTheNetwork()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "vaultbar.slnx"))) root = root.Parent;
@@ -26,6 +26,6 @@ public partial class NetworkTests
             .Select(f => Path.GetRelativePath(src, f).Replace('\\', '/'))
             .ToList();
 
-        Assert.Equal(["UI/FaviconService.cs"], users);
+        Assert.Equal(["UI/FaviconService.cs", "Update/Updater.cs"], users.Order());
     }
 }
