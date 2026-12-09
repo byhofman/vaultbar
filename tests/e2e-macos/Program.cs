@@ -546,7 +546,7 @@ internal static class Program
         N.Key(N.Space, " ");
         Check("turning it on brings both back", await UntilAsync(() => pageToggle.IsEnabled && tray.Menu.Items.Contains(trayToggle!)));
 
-        N.Key(N.End, "");
+        await SelectSettingAsync("data.json of the Bitwarden desktop app");
         await Task.Delay(300);
         Shot("14-settings-end");
         N.Key(N.Enter, "\r");

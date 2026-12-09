@@ -148,7 +148,7 @@ public sealed class UpdateTests : IDisposable
         Assert.Equal(UpdateStage.Ready, service.Stage);
         Assert.Equal("new build", File.ReadAllText(install.Exe));
         Assert.Contains(service.Checks, c => c.Contains("SHA-256"));
-        Assert.Contains(service.Checks, c => c.Contains("GitHub CLI"));
+        Assert.Contains(service.Checks, c => c.Contains(OperatingSystem.IsMacOS() ? "macOS cannot check" : "GitHub CLI"));
         Assert.False(Directory.Exists(Path.Combine(_dir, "downloads")));
         if (!OperatingSystem.IsWindows())
             Assert.True(File.GetUnixFileMode(install.Exe).HasFlag(UnixFileMode.UserExecute));
