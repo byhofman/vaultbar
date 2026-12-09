@@ -25,7 +25,7 @@
           BoxShadow="{DynamicResource BqShadow}">
     <DockPanel>
 
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="20,10,20,10">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" MinHeight="40" Margin="20,10,20,10">
         <PathIcon x:Name="HeaderIcon" Classes="header" Width="20" Height="20" VerticalAlignment="Center" />
         <TextBox x:Name="SearchBox" Grid.Column="1" Classes="bare" Watermark="Search Bitwarden" />
         <TextBox x:Name="PasswordBox" Grid.Column="1" Classes="bare" PasswordChar="•" IsVisible="False" />

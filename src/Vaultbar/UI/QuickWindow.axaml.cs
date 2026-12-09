@@ -66,6 +66,17 @@ public partial class QuickWindow : Window
         SearchBox.TextChanged += (_, _) =>
         {
             if (_mode == Mode.Search) Refresh();
+            else if (_mode == Mode.Settings && SearchBox.IsFocused && !SearchBox.IsReadOnly) SearchFromSettings();
+        };
+        SearchBox.GotFocus += (_, _) =>
+        {
+            if (_mode != Mode.Settings) return;
+            if (SelectedSetting is { } row) row.IsSelected = false;
+            UpdateHints();
+        };
+        SearchBox.LostFocus += (_, _) =>
+        {
+            if (_mode == Mode.Settings) UpdateHints();
         };
         Results.AddHandler(PointerPressedEvent, OnResultPointerPressed, RoutingStrategies.Bubble);
         Details.AddHandler(PointerPressedEvent, OnDetailPointerPressed, RoutingStrategies.Bubble);
@@ -171,6 +182,9 @@ public partial class QuickWindow : Window
         if (!IsVisible) return;
         if (_mode == Mode.Settings)
         {
+            var searching = SearchBox.IsFocused;
+            SetMode(Mode.Settings);
+            if (searching && !SearchBox.IsVisible) FocusSettings();
             RefreshSettings();
             return;
         }
@@ -256,11 +270,12 @@ public partial class QuickWindow : Window
     {
         _mode = mode;
         var passwordInput = mode is Mode.Locked or Mode.Reprompt || mode == Mode.Busy && PasswordBox.IsVisible;
-        SearchBox.IsVisible = !passwordInput && mode != Mode.Settings;
-        HeaderTitle.IsVisible = mode == Mode.Settings;
+        var searchFromSettings = mode == Mode.Settings && CanSearchFromSettings;
+        SearchBox.IsVisible = !passwordInput && (mode != Mode.Settings || searchFromSettings);
+        HeaderTitle.IsVisible = mode == Mode.Settings && !searchFromSettings;
         SettingsScroll.IsVisible = mode == Mode.Settings;
         PasswordBox.IsVisible = passwordInput;
-        SearchBox.IsReadOnly = mode != Mode.Search;
+        SearchBox.IsReadOnly = mode != Mode.Search && !searchFromSettings;
         PasswordBox.IsReadOnly = mode == Mode.Busy;
         ResultsScroll.IsVisible = mode == Mode.Search && _rows.Count > 0;
         DetailsPanel.IsVisible = mode == Mode.Details;

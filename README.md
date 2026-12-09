@@ -168,7 +168,9 @@ itself: it only opens the page in your browser. Never paste anything from your v
 
 Open **Settings** with Ctrl+, (macOS ⌘,) in the bar or **Settings…** in the tray menu. ↑↓ picks a setting, Enter or
 Space changes it, Esc goes back; the hotkey is recorded by pressing it, and the Bitwarden data file is chosen with a
-file picker (Backspace goes back to finding it by itself). Each change is checked, saved and applied straight away:
+file picker (Backspace goes back to finding it by itself). The search box stays above the settings while the vault is
+unlocked: ↑ from the first setting, or Backspace, goes back into it, and editing the search shows its results again, so
+you can go straight on to the next search. Each change is checked, saved and applied straight away:
 a hotkey that cannot be registered or has no Ctrl, Alt/Option or Cmd/Win is refused, and numbers must be within the
 limits below. Changing the data file locks the vault.
 

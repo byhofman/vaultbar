@@ -15,7 +15,9 @@ is a function key, since a letter with Shift alone would be taken from every app
 so the hotkey is saved without that check, for `vaultbar shortcut`. The Touch ID / Windows Hello switch is the tray
 item's: both call the same vault method and follow one change event, so either one updates the other. Changing the
 data file locks the vault, because the open vault and its file watcher belong to the old file. `config.json` is
-written with relaxed JSON escaping so "Ctrl+Option+K" stays readable.
+written with relaxed JSON escaping so "Ctrl+Option+K" stays readable. The search box stays above the page while the vault is
+unlocked (#85): the page is a result of the search, so ↑ from the first setting or Backspace returns to it, and editing
+it shows the search results; the "Settings" title is only shown while the vault is locked.
 
 ## D-24 No dotted or dashed dividers — 2026-11-21
 
